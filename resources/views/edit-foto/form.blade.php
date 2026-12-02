@@ -260,15 +260,15 @@
                     <p class="field-error mt-2">{{ $message }}</p>
                 @enderror
 
-                @if ($prefillSession && ($sessionHasRawFolder || count($sessionRawPhotos) > 0))
+                @if (!$isInactive && ($sessionHasRawFolder || count($sessionRawPhotos) > 0))
                     <div id="raw-gallery-section" class="mt-5 border border-[var(--line-strong)] bg-[#f4efe5] p-4 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <p class="text-xs font-bold uppercase tracking-wider text-[#7b2631]">
-                                    <i class="fa-solid fa-images mr-1" aria-hidden="true"></i> Galeri Foto Sesi Anda
+                                    <i class="fa-solid fa-images mr-1" aria-hidden="true"></i> Galeri Foto Studio (Terbaru di Atas)
                                 </p>
                                 <p class="mt-0.5 text-[11px] text-[#5c5549]">
-                                    Klik foto di bawah untuk langsung memasukkannya ke Slot Foto #1, #2, dan seterusnya. Klik lagi untuk membatalkan.
+                                    Semua foto hasil pemotretan studio berada dalam satu folder dan diurutkan dari yang paling baru. Cari atau klik foto Anda untuk mengisi Slot #1, #2, dst.
                                 </p>
                             </div>
                             <div class="flex items-center gap-2">
@@ -282,10 +282,29 @@
                             </div>
                         </div>
 
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="relative flex-1 min-w-[180px]">
+                                <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[#5c5549]" aria-hidden="true"></i>
+                                <input type="text" id="raw-photo-search"
+                                    placeholder="Cari nama/kode file (mis. IMG_012)..."
+                                    class="w-full border border-[var(--line-strong)] bg-white py-1.5 pl-8 pr-3 text-xs text-[#1e1b16] focus:border-[#7b2631] focus:outline-none">
+                            </div>
+                            <div class="inline-flex border border-[var(--line-strong)] bg-white p-0.5 text-[11px] font-semibold">
+                                <button type="button" data-raw-filter="all"
+                                    class="raw-filter-btn bg-[#1e1b16] px-2.5 py-1 text-white cursor-pointer">
+                                    Semua
+                                </button>
+                                <button type="button" data-raw-filter="today"
+                                    class="raw-filter-btn px-2.5 py-1 text-[#5c5549] hover:text-[#1e1b16] cursor-pointer">
+                                    Hari Ini
+                                </button>
+                            </div>
+                        </div>
+
                         <p id="raw-gallery-hint" class="hidden border border-amber-700/30 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950"></p>
 
                         <div id="raw-photo-empty" class="{{ count($sessionRawPhotos) > 0 ? 'hidden' : '' }} border border-dashed border-[var(--line-strong)] bg-white p-5 text-center text-xs text-[#5c5549]">
-                            Folder sesi sudah siap, menunggu foto hasil pemotretan masuk ke Google Drive. Klik <strong>Muat Ulang</strong> setelah operator selesai mengunggah, atau ketik kode foto manual di bawah.
+                            Belum ada foto yang ditampilkan (atau tidak ada yang cocok dengan pencarian). Klik <strong>Muat Ulang</strong> setelah foto masuk ke Google Drive, atau ketik kode foto manual di bawah.
                         </div>
 
                         <div id="raw-photo-grid" class="{{ count($sessionRawPhotos) > 0 ? '' : 'hidden' }} grid max-h-[420px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
@@ -293,7 +312,8 @@
                                 <button type="button"
                                     class="raw-photo-card group relative flex flex-col overflow-hidden border border-[var(--line)] bg-white text-left transition hover:border-[#7b2631] cursor-pointer"
                                     data-file-id="{{ $rawPhoto['id'] }}"
-                                    data-file-name="{{ $rawPhoto['name'] }}">
+                                    data-file-name="{{ $rawPhoto['name'] }}"
+                                    data-is-today="{{ !empty($rawPhoto['is_today']) ? '1' : '0' }}">
                                     <div class="relative aspect-square w-full overflow-hidden bg-slate-100">
                                         <img src="{{ $rawPhoto['thumb_url'] }}"
                                             alt="{{ $rawPhoto['name'] }}"
@@ -301,9 +321,16 @@
                                             class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
                                         <span class="raw-slot-badge hidden absolute left-1.5 top-1.5 bg-[#7b2631] px-2 py-0.5 text-[10px] font-bold text-white shadow-xs"></span>
                                     </div>
-                                    <span class="truncate px-2 py-1.5 font-mono text-[11px] font-semibold text-[#1e1b16]" title="{{ $rawPhoto['name'] }}">
-                                        {{ $rawPhoto['name'] }}
-                                    </span>
+                                    <div class="px-2 py-1.5">
+                                        <span class="block truncate font-mono text-[11px] font-semibold text-[#1e1b16]" title="{{ $rawPhoto['name'] }}">
+                                            {{ $rawPhoto['name'] }}
+                                        </span>
+                                        @if (!empty($rawPhoto['created_at_label']))
+                                            <span class="mt-0.5 block truncate text-[10px] text-[#5c5549]">
+                                                {{ $rawPhoto['created_at_label'] }}
+                                            </span>
+                                        @endif
+                                    </div>
                                 </button>
                             @endforeach
                         </div>
@@ -679,13 +706,53 @@
         syncGalleryBadges();
     });
 
-    // Interaksi Galeri Foto Sesi (klik foto -> otomatis isi Slot #1, #2, dst.)
+    // Interaksi Galeri Foto Studio (klik foto -> otomatis isi Slot #1, #2, dst.)
     const rawGrid = document.getElementById('raw-photo-grid');
     const rawHint = document.getElementById('raw-gallery-hint');
     const rawCountBadge = document.getElementById('raw-photo-count');
     const rawEmptyBox = document.getElementById('raw-photo-empty');
     const refreshRawBtn = document.getElementById('refresh-raw-photos-btn');
-    const rawGallerySection = document.getElementById('raw-gallery-section');
+    const rawSearchInput = document.getElementById('raw-photo-search');
+    const rawFilterBtns = document.querySelectorAll('.raw-filter-btn');
+    let activeRawFilter = 'all';
+
+    function applyGalleryFilters() {
+        if (!rawGrid) return;
+        const q = (rawSearchInput?.value || '').trim().toLowerCase();
+        const cards = Array.from(rawGrid.querySelectorAll('.raw-photo-card'));
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+            const name = (card.getAttribute('data-file-name') || '').toLowerCase();
+            const isToday = card.getAttribute('data-is-today') === '1';
+            const matchesQuery = q === '' || name.includes(q);
+            const matchesDate = activeRawFilter !== 'today' || isToday;
+            const visible = matchesQuery && matchesDate;
+
+            card.classList.toggle('hidden', !visible);
+            if (visible) visibleCount++;
+        });
+
+        rawGrid.classList.toggle('hidden', visibleCount === 0);
+        rawEmptyBox?.classList.toggle('hidden', visibleCount > 0);
+        if (rawCountBadge) {
+            rawCountBadge.textContent = visibleCount + ' foto';
+        }
+    }
+
+    rawSearchInput?.addEventListener('input', applyGalleryFilters);
+
+    rawFilterBtns.forEach(btn => {
+        btn.addEventListener('click', function () {
+            activeRawFilter = this.getAttribute('data-raw-filter') || 'all';
+            rawFilterBtns.forEach(b => {
+                const isActive = b === this;
+                b.className = 'raw-filter-btn px-2.5 py-1 cursor-pointer ' +
+                    (isActive ? 'bg-[#1e1b16] text-white' : 'text-[#5c5549] hover:text-[#1e1b16]');
+            });
+            applyGalleryFilters();
+        });
+    });
 
     function showRawHint(msg) {
         if (!rawHint) return;
@@ -759,6 +826,7 @@
                     btn.className = 'raw-photo-card group relative flex flex-col overflow-hidden border border-[var(--line)] bg-white text-left transition hover:border-[#7b2631] cursor-pointer';
                     btn.setAttribute('data-file-id', p.id || '');
                     btn.setAttribute('data-file-name', p.name || '');
+                    btn.setAttribute('data-is-today', p.is_today ? '1' : '0');
 
                     const imgWrap = document.createElement('div');
                     imgWrap.className = 'relative aspect-square w-full overflow-hidden bg-slate-100';
@@ -775,18 +843,28 @@
                     imgWrap.appendChild(img);
                     imgWrap.appendChild(badge);
 
+                    const metaWrap = document.createElement('div');
+                    metaWrap.className = 'px-2 py-1.5';
+
                     const caption = document.createElement('span');
-                    caption.className = 'truncate px-2 py-1.5 font-mono text-[11px] font-semibold text-[#1e1b16]';
+                    caption.className = 'block truncate font-mono text-[11px] font-semibold text-[#1e1b16]';
                     caption.title = p.name || '';
                     caption.textContent = p.name || '';
+                    metaWrap.appendChild(caption);
+
+                    if (p.created_at_label) {
+                        const timeLabel = document.createElement('span');
+                        timeLabel.className = 'mt-0.5 block truncate text-[10px] text-[#5c5549]';
+                        timeLabel.textContent = p.created_at_label;
+                        metaWrap.appendChild(timeLabel);
+                    }
 
                     btn.appendChild(imgWrap);
-                    btn.appendChild(caption);
+                    btn.appendChild(metaWrap);
                     rawGrid.appendChild(btn);
                 });
 
-                rawGrid.classList.toggle('hidden', photos.length === 0);
-                rawEmptyBox?.classList.toggle('hidden', photos.length > 0);
+                applyGalleryFilters();
                 syncGalleryBadges();
             }
         } catch (err) {
@@ -811,7 +889,7 @@
         if (waInput) waInput.value = '';
         if (waConfirmInput) waConfirmInput.value = '';
         container.querySelectorAll('input[name*="[drive_file_id]"]').forEach(el => { el.value = ''; });
-        rawGallerySection?.classList.add('hidden');
+        syncGalleryBadges();
         prefillBanner?.classList.add('hidden');
         namaInput?.focus();
     });

@@ -39,8 +39,7 @@ Route::post('/check-status', [BookingController::class, 'processCheckStatus'])->
 Route::post('/booking/{kode}/payment/reupload', [PaymentController::class, 'reuploadProof'])->name('booking.payment.reupload');
 
 // Edit foto dari QR (PRD 8.1)
-Route::get('/edit-foto/raw-thumb/{booking}/{fileId}', [PhotoEditController::class, 'streamRawThumbnail'])
-    ->whereNumber('booking')
+Route::get('/edit-foto/raw-thumb/{fileId}', [PhotoEditController::class, 'streamRawThumbnail'])
     ->where('fileId', '[A-Za-z0-9_-]+')
     ->middleware('signed')
     ->name('edit-foto.raw-thumb');
@@ -100,7 +99,6 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::get('/booking', [BookingController::class, 'adminIndex'])->name('booking.index');
     Route::get('/booking/{booking}', [BookingController::class, 'adminShow'])->name('booking.show');
     Route::patch('/booking/{booking}/status', [BookingController::class, 'updateStatus'])->name('booking.status');
-    Route::post('/booking/{booking}/raw-folder', [BookingController::class, 'createRawFolder'])->whereNumber('booking')->name('booking.raw-folder');
 
     // Payment verification (PRD 8.2)
     Route::get('/payment/{payment}/proof', [PaymentController::class, 'showProof'])->name('payment.proof');

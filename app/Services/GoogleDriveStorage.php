@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Contracts\DriveStorage;
-use App\Models\Booking;
 use App\Models\PhotoEditRequest;
 use App\Models\Setting;
 use Illuminate\Http\Client\Response;
@@ -179,40 +178,17 @@ class GoogleDriveStorage implements DriveStorage
     }
 
     /**
-     * Buat atau ambil folder PRIVATE untuk foto mentah (raw sesi) per booking.
-     * Tanpa izin publik ('anyone') agar foto mentah tetap privat.
-     *
-     * @return array{folder_id: string, folder_url: string}
+     * Ambil ID folder private bersama untuk seluruh foto mentah (tanpa subfolder per booking).
      */
-    public function ensureBookingRawFolder(Booking $booking): array
+    public function getRawFolderId(): string
     {
-        return Cache::lock("gdrive-raw-folder-{$booking->id_booking}", 15)->block(15, function () use ($booking) {
-            $fresh = $booking->fresh() ?? $booking;
-            $existingId = trim((string) $fresh->raw_drive_folder_id);
-
-            if ($existingId !== '') {
-                return [
-                    'folder_id' => $existingId,
-                    'folder_url' => "https://drive.google.com/drive/folders/{$existingId}",
-                ];
-            }
-
-            $folderName = trim("{$fresh->kode_booking} - {$fresh->nama_pelanggan}");
-            $rawParentId = trim((string) (Setting::getValue('google_drive_raw_folder_id') ?: $this->config('raw_folder_id')));
-            $created = $this->createDriveFolder($folderName, $rawParentId, false);
-
-            $fresh->update([
-                'raw_drive_folder_id' => $created['folder_id'],
-            ]);
-
-            return $created;
-        });
+        return trim((string) (Setting::getValue('google_drive_raw_folder_id') ?: $this->config('raw_folder_id')));
     }
 
     /**
-     * Ambil daftar gambar dari folder Google Drive (diurutkan natural A-Z / angka).
+     * Ambil daftar gambar dari folder bersama Google Drive, diurutkan terbaru terlebih dahulu.
      *
-     * @return list<array{id: string, name: string, mime_type: string, thumbnail_link: ?string}>
+     * @return list<array{id: string, name: string, mime_type: string, thumbnail_link: ?string, created_time: ?string}>
      */
     public function listFolderImages(string $folderId, bool $forceRefresh = false): array
     {
@@ -228,71 +204,88 @@ class GoogleDriveStorage implements DriveStorage
 
         return Cache::remember($cacheKey, now()->addSeconds(60), function () use ($safeFolderId) {
             $token = $this->getAccessToken();
+            $items = [];
+            $pageToken = null;
+            $maxPages = 3;
 
-            $response = Http::withToken($token)
-                ->timeout(20)
-                ->get(self::DRIVE_API_BASE . '/files', [
+            for ($page = 0; $page < $maxPages; $page++) {
+                $query = [
                     'q' => "'{$safeFolderId}' in parents and mimeType contains 'image/' and trashed = false",
-                    'fields' => 'files(id,name,mimeType,thumbnailLink)',
-                    'orderBy' => 'name',
-                    'pageSize' => 100,
+                    'fields' => 'nextPageToken,files(id,name,mimeType,thumbnailLink,createdTime,modifiedTime)',
+                    'orderBy' => 'createdTime desc',
+                    'pageSize' => 200,
                     'supportsAllDrives' => 'true',
                     'includeItemsFromAllDrives' => 'true',
-                ]);
-
-            $this->ensureSuccess($response, 'Gagal membaca daftar foto dari folder Google Drive');
-
-            $files = $response->json('files', []);
-            if (!is_array($files)) {
-                return [];
-            }
-
-            $items = [];
-            foreach ($files as $file) {
-                $id = (string) ($file['id'] ?? '');
-                $name = (string) ($file['name'] ?? '');
-                if ($id === '' || $name === '') {
-                    continue;
+                ];
+                if ($pageToken) {
+                    $query['pageToken'] = $pageToken;
                 }
 
-                $items[] = [
-                    'id' => $id,
-                    'name' => $name,
-                    'mime_type' => (string) ($file['mimeType'] ?? 'image/jpeg'),
-                    'thumbnail_link' => !empty($file['thumbnailLink']) ? (string) $file['thumbnailLink'] : null,
-                ];
+                $response = Http::withToken($token)
+                    ->timeout(20)
+                    ->get(self::DRIVE_API_BASE . '/files', $query);
+
+                $this->ensureSuccess($response, 'Gagal membaca daftar foto dari folder Google Drive');
+
+                $files = $response->json('files', []);
+                if (!is_array($files)) {
+                    break;
+                }
+
+                foreach ($files as $file) {
+                    $id = (string) ($file['id'] ?? '');
+                    $name = (string) ($file['name'] ?? '');
+                    if ($id === '' || $name === '') {
+                        continue;
+                    }
+
+                    $items[] = [
+                        'id' => $id,
+                        'name' => $name,
+                        'mime_type' => (string) ($file['mimeType'] ?? 'image/jpeg'),
+                        'thumbnail_link' => !empty($file['thumbnailLink']) ? (string) $file['thumbnailLink'] : null,
+                        'created_time' => !empty($file['createdTime'])
+                            ? (string) $file['createdTime']
+                            : (!empty($file['modifiedTime']) ? (string) $file['modifiedTime'] : null),
+                    ];
+                }
+
+                $pageToken = $response->json('nextPageToken');
+                if (empty($pageToken)) {
+                    break;
+                }
             }
 
-            usort($items, static fn (array $a, array $b) => strnatcasecmp($a['name'], $b['name']));
+            usort($items, static function (array $a, array $b): int {
+                if (!empty($a['created_time']) && !empty($b['created_time'])) {
+                    $cmp = strcmp($b['created_time'], $a['created_time']);
+                    if ($cmp !== 0) {
+                        return $cmp;
+                    }
+                } elseif (!empty($a['created_time']) || !empty($b['created_time'])) {
+                    return !empty($a['created_time']) ? -1 : 1;
+                }
+
+                return strnatcasecmp($a['name'], $b['name']);
+            });
 
             return $items;
         });
     }
 
     /**
-     * Ambil byte thumbnail gambar secara aman hanya jika file ada di folder sesi aktif.
+     * Ambil byte thumbnail gambar secara aman hanya jika file ada di folder raw yang diizinkan.
      *
      * @return array{body: string, content_type: string}|null
      */
     public function fetchImageThumbnail(string $fileId, string $expectedFolderId): ?array
     {
-        $safeFileId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId) ?: '';
-        if ($safeFileId === '' || $expectedFolderId === '' || !$this->isConfigured()) {
-            return null;
-        }
-
-        $folderImages = $this->listFolderImages($expectedFolderId);
-        $matchedItem = null;
-        foreach ($folderImages as $item) {
-            if ($item['id'] === $safeFileId) {
-                $matchedItem = $item;
-                break;
-            }
-        }
-
+        $matchedItem = $this->findImageInFolder($fileId, $expectedFolderId);
         if ($matchedItem === null) {
             return null;
         }
+
+        $safeFileId = $matchedItem['id'];
 
         return Cache::remember("gdrive_thumb_{$safeFileId}", now()->addMinutes(30), function () use ($safeFileId, $matchedItem) {
             $token = $this->getAccessToken();
@@ -339,24 +332,12 @@ class GoogleDriveStorage implements DriveStorage
      */
     public function downloadFolderFile(string $fileId, string $expectedFolderId): ?array
     {
-        $safeFileId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId) ?: '';
-        if ($safeFileId === '' || $expectedFolderId === '' || !$this->isConfigured()) {
-            return null;
-        }
-
-        $folderImages = $this->listFolderImages($expectedFolderId);
-        $matchedItem = null;
-        foreach ($folderImages as $item) {
-            if ($item['id'] === $safeFileId) {
-                $matchedItem = $item;
-                break;
-            }
-        }
-
+        $matchedItem = $this->findImageInFolder($fileId, $expectedFolderId);
         if ($matchedItem === null) {
             return null;
         }
 
+        $safeFileId = $matchedItem['id'];
         $token = $this->getAccessToken();
         $res = Http::withToken($token)
             ->timeout(60)
@@ -371,6 +352,57 @@ class GoogleDriveStorage implements DriveStorage
             'content_type' => $res->header('Content-Type') ?: $matchedItem['mime_type'],
             'name' => $matchedItem['name'],
         ];
+    }
+
+    /**
+     * Pastikan file gambar berada di dalam folder Google Drive yang diizinkan sebelum proxy/unduh.
+     *
+     * @return array{id: string, name: string, mime_type: string, thumbnail_link: ?string}|null
+     */
+    private function findImageInFolder(string $fileId, string $expectedFolderId): ?array
+    {
+        $safeFileId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId) ?: '';
+        $safeFolderId = preg_replace('/[^a-zA-Z0-9_-]/', '', $expectedFolderId) ?: '';
+
+        if ($safeFileId === '' || $safeFolderId === '' || !$this->isConfigured()) {
+            return null;
+        }
+
+        $folderImages = $this->listFolderImages($safeFolderId);
+        foreach ($folderImages as $item) {
+            if ($item['id'] === $safeFileId) {
+                return $item;
+            }
+        }
+
+        // Jika folder sangat penuh (>= 600 file), verifikasi keanggotaan parent langsung via Drive metadata
+        if (count($folderImages) >= 600) {
+            $token = $this->getAccessToken();
+            $metaRes = Http::withToken($token)
+                ->timeout(15)
+                ->get(self::DRIVE_API_BASE . "/files/{$safeFileId}", [
+                    'fields' => 'id,name,mimeType,thumbnailLink,parents,trashed',
+                    'supportsAllDrives' => 'true',
+                ]);
+
+            if ($metaRes->successful()) {
+                $parents = (array) $metaRes->json('parents', []);
+                $mimeType = (string) $metaRes->json('mimeType', '');
+                if (in_array($safeFolderId, $parents, true)
+                    && empty($metaRes->json('trashed'))
+                    && str_starts_with($mimeType, 'image/')
+                ) {
+                    return [
+                        'id' => (string) $metaRes->json('id', $safeFileId),
+                        'name' => (string) $metaRes->json('name', $safeFileId),
+                        'mime_type' => $mimeType ?: 'image/jpeg',
+                        'thumbnail_link' => $metaRes->json('thumbnailLink') ?: null,
+                    ];
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

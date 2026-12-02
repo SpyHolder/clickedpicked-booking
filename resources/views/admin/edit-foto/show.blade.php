@@ -189,7 +189,7 @@
                 <div class="mt-4 divide-y divide-slate-200 rounded-md border border-slate-200">
                     @foreach ($editRequest->items as $idx => $item)
                         @php
-                            $hasRawSource = !empty($item->drive_file_id) && !empty($editRequest->booking?->raw_drive_folder_id);
+                            $hasRawSource = !empty($item->drive_file_id) && ($hasSharedRawFolder ?? false);
                         @endphp
                         <div class="flex flex-wrap items-center justify-between gap-3 p-3.5">
                             <div class="flex items-center gap-3 min-w-0">

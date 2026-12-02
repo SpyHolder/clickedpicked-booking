@@ -22,7 +22,6 @@ class Booking extends Model
         'tanggal_booking',
         'status_booking',
         'total_harga',
-        'raw_drive_folder_id',
     ];
 
     protected function casts(): array
