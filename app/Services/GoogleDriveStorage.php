@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\DriveStorage;
+use App\Models\Booking;
 use App\Models\PhotoEditRequest;
 use App\Models\Setting;
 use Illuminate\Http\Client\Response;
@@ -164,28 +165,241 @@ class GoogleDriveStorage implements DriveStorage
                 ];
             }
 
-            $token = $this->getAccessToken();
             $folderName = trim("{$fresh->kode_request} - {$fresh->nama_pelanggan}");
             $parentId = trim((string) $this->config('folder_id'));
+            $created = $this->createDriveFolder($folderName, $parentId, true);
 
-            $metadata = [
-                'name' => $folderName,
-                'mimeType' => 'application/vnd.google-apps.folder',
-            ];
-            if ($parentId !== '') {
-                $metadata['parents'] = [$parentId];
+            $fresh->update([
+                'drive_folder_id' => $created['folder_id'],
+                'drive_folder_url' => $created['folder_url'],
+            ]);
+
+            return $created;
+        });
+    }
+
+    /**
+     * Buat atau ambil folder PRIVATE untuk foto mentah (raw sesi) per booking.
+     * Tanpa izin publik ('anyone') agar foto mentah tetap privat.
+     *
+     * @return array{folder_id: string, folder_url: string}
+     */
+    public function ensureBookingRawFolder(Booking $booking): array
+    {
+        return Cache::lock("gdrive-raw-folder-{$booking->id_booking}", 15)->block(15, function () use ($booking) {
+            $fresh = $booking->fresh() ?? $booking;
+            $existingId = trim((string) $fresh->raw_drive_folder_id);
+
+            if ($existingId !== '') {
+                return [
+                    'folder_id' => $existingId,
+                    'folder_url' => "https://drive.google.com/drive/folders/{$existingId}",
+                ];
             }
+
+            $folderName = trim("{$fresh->kode_booking} - {$fresh->nama_pelanggan}");
+            $rawParentId = trim((string) (Setting::getValue('google_drive_raw_folder_id') ?: $this->config('raw_folder_id')));
+            $created = $this->createDriveFolder($folderName, $rawParentId, false);
+
+            $fresh->update([
+                'raw_drive_folder_id' => $created['folder_id'],
+            ]);
+
+            return $created;
+        });
+    }
+
+    /**
+     * Ambil daftar gambar dari folder Google Drive (diurutkan natural A-Z / angka).
+     *
+     * @return list<array{id: string, name: string, mime_type: string, thumbnail_link: ?string}>
+     */
+    public function listFolderImages(string $folderId, bool $forceRefresh = false): array
+    {
+        $safeFolderId = preg_replace('/[^a-zA-Z0-9_-]/', '', $folderId) ?: '';
+        if ($safeFolderId === '' || !$this->isConfigured()) {
+            return [];
+        }
+
+        $cacheKey = "gdrive_folder_images_{$safeFolderId}";
+        if ($forceRefresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember($cacheKey, now()->addSeconds(60), function () use ($safeFolderId) {
+            $token = $this->getAccessToken();
 
             $response = Http::withToken($token)
                 ->timeout(20)
-                ->post(self::DRIVE_API_BASE . '/files?fields=id,webViewLink&supportsAllDrives=true', $metadata);
+                ->get(self::DRIVE_API_BASE . '/files', [
+                    'q' => "'{$safeFolderId}' in parents and mimeType contains 'image/' and trashed = false",
+                    'fields' => 'files(id,name,mimeType,thumbnailLink)',
+                    'orderBy' => 'name',
+                    'pageSize' => 100,
+                    'supportsAllDrives' => 'true',
+                    'includeItemsFromAllDrives' => 'true',
+                ]);
 
-            $this->ensureSuccess($response, 'Gagal membuat folder Google Drive');
+            $this->ensureSuccess($response, 'Gagal membaca daftar foto dari folder Google Drive');
 
-            $folderId = (string) $response->json('id');
-            $folderUrl = (string) ($response->json('webViewLink') ?: "https://drive.google.com/drive/folders/{$folderId}");
+            $files = $response->json('files', []);
+            if (!is_array($files)) {
+                return [];
+            }
 
-            // Atur akses folder: siapa saja dengan link dapat melihat (DECISIONS.md #14)
+            $items = [];
+            foreach ($files as $file) {
+                $id = (string) ($file['id'] ?? '');
+                $name = (string) ($file['name'] ?? '');
+                if ($id === '' || $name === '') {
+                    continue;
+                }
+
+                $items[] = [
+                    'id' => $id,
+                    'name' => $name,
+                    'mime_type' => (string) ($file['mimeType'] ?? 'image/jpeg'),
+                    'thumbnail_link' => !empty($file['thumbnailLink']) ? (string) $file['thumbnailLink'] : null,
+                ];
+            }
+
+            usort($items, static fn (array $a, array $b) => strnatcasecmp($a['name'], $b['name']));
+
+            return $items;
+        });
+    }
+
+    /**
+     * Ambil byte thumbnail gambar secara aman hanya jika file ada di folder sesi aktif.
+     *
+     * @return array{body: string, content_type: string}|null
+     */
+    public function fetchImageThumbnail(string $fileId, string $expectedFolderId): ?array
+    {
+        $safeFileId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId) ?: '';
+        if ($safeFileId === '' || $expectedFolderId === '' || !$this->isConfigured()) {
+            return null;
+        }
+
+        $folderImages = $this->listFolderImages($expectedFolderId);
+        $matchedItem = null;
+        foreach ($folderImages as $item) {
+            if ($item['id'] === $safeFileId) {
+                $matchedItem = $item;
+                break;
+            }
+        }
+
+        if ($matchedItem === null) {
+            return null;
+        }
+
+        return Cache::remember("gdrive_thumb_{$safeFileId}", now()->addMinutes(30), function () use ($safeFileId, $matchedItem) {
+            $token = $this->getAccessToken();
+            $thumbLink = $matchedItem['thumbnail_link'] ?? null;
+
+            if ($thumbLink) {
+                $sizedUrl = preg_replace('/=s\d+$/', '=s480', $thumbLink) ?: $thumbLink;
+                $res = Http::timeout(10)->get($sizedUrl);
+                if (!$res->successful()) {
+                    $res = Http::withToken($token)->timeout(10)->get($sizedUrl);
+                }
+                if ($res->successful() && $res->body() !== '') {
+                    return [
+                        'body' => $res->body(),
+                        'content_type' => $res->header('Content-Type') ?: 'image/jpeg',
+                    ];
+                }
+            }
+
+            $mediaRes = Http::withToken($token)
+                ->timeout(25)
+                ->get(self::DRIVE_API_BASE . "/files/{$safeFileId}?alt=media&supportsAllDrives=true");
+
+            if (!$mediaRes->successful() || $mediaRes->body() === '') {
+                return null;
+            }
+
+            $resized = $this->shrinkImageForThumbnail($mediaRes->body());
+            if ($resized !== null) {
+                return ['body' => $resized, 'content_type' => 'image/jpeg'];
+            }
+
+            return [
+                'body' => $mediaRes->body(),
+                'content_type' => $mediaRes->header('Content-Type') ?: ($matchedItem['mime_type'] ?? 'image/jpeg'),
+            ];
+        });
+    }
+
+    /**
+     * Unduh file asli dari folder raw untuk kebutuhan editor admin.
+     *
+     * @return array{body: string, content_type: string, name: string}|null
+     */
+    public function downloadFolderFile(string $fileId, string $expectedFolderId): ?array
+    {
+        $safeFileId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId) ?: '';
+        if ($safeFileId === '' || $expectedFolderId === '' || !$this->isConfigured()) {
+            return null;
+        }
+
+        $folderImages = $this->listFolderImages($expectedFolderId);
+        $matchedItem = null;
+        foreach ($folderImages as $item) {
+            if ($item['id'] === $safeFileId) {
+                $matchedItem = $item;
+                break;
+            }
+        }
+
+        if ($matchedItem === null) {
+            return null;
+        }
+
+        $token = $this->getAccessToken();
+        $res = Http::withToken($token)
+            ->timeout(60)
+            ->get(self::DRIVE_API_BASE . "/files/{$safeFileId}?alt=media&supportsAllDrives=true");
+
+        if (!$res->successful()) {
+            return null;
+        }
+
+        return [
+            'body' => $res->body(),
+            'content_type' => $res->header('Content-Type') ?: $matchedItem['mime_type'],
+            'name' => $matchedItem['name'],
+        ];
+    }
+
+    /**
+     * Buat folder Google Drive baru dengan opsi izin akses publik (reader/anyone) atau tetap private.
+     *
+     * @return array{folder_id: string, folder_url: string}
+     */
+    private function createDriveFolder(string $name, string $parentId, bool $publicReadable): array
+    {
+        $token = $this->getAccessToken();
+
+        $metadata = [
+            'name' => $name,
+            'mimeType' => 'application/vnd.google-apps.folder',
+        ];
+        if ($parentId !== '') {
+            $metadata['parents'] = [$parentId];
+        }
+
+        $response = Http::withToken($token)
+            ->timeout(20)
+            ->post(self::DRIVE_API_BASE . '/files?fields=id,webViewLink&supportsAllDrives=true', $metadata);
+
+        $this->ensureSuccess($response, 'Gagal membuat folder Google Drive');
+
+        $folderId = (string) $response->json('id');
+        $folderUrl = (string) ($response->json('webViewLink') ?: "https://drive.google.com/drive/folders/{$folderId}");
+
+        if ($publicReadable) {
             $permResponse = Http::withToken($token)
                 ->timeout(15)
                 ->post(self::DRIVE_API_BASE . "/files/{$folderId}/permissions?supportsAllDrives=true", [
@@ -194,17 +408,41 @@ class GoogleDriveStorage implements DriveStorage
                 ]);
 
             $this->ensureSuccess($permResponse, 'Gagal mengatur izin akses publik folder Google Drive');
+        }
 
-            $fresh->update([
-                'drive_folder_id' => $folderId,
-                'drive_folder_url' => $folderUrl,
-            ]);
+        return [
+            'folder_id' => $folderId,
+            'folder_url' => $folderUrl,
+        ];
+    }
 
-            return [
-                'folder_id' => $folderId,
-                'folder_url' => $folderUrl,
-            ];
-        });
+    private function shrinkImageForThumbnail(string $binary): ?string
+    {
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagescale')) {
+            return null;
+        }
+
+        $img = @imagecreatefromstring($binary);
+        if (!$img) {
+            return null;
+        }
+
+        $width = imagesx($img);
+        if ($width > 480) {
+            $scaled = imagescale($img, 480);
+            imagedestroy($img);
+            if (!$scaled) {
+                return null;
+            }
+            $img = $scaled;
+        }
+
+        ob_start();
+        imagejpeg($img, null, 82);
+        $jpegBytes = ob_get_clean();
+        imagedestroy($img);
+
+        return is_string($jpegBytes) && $jpegBytes !== '' ? $jpegBytes : null;
     }
 
     /**

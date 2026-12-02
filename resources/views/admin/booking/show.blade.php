@@ -99,6 +99,59 @@
                     </div>
                 </form>
             </div>
+
+            {{-- Folder Foto Mentah (Raw Sesi · Private di Google Drive) --}}
+            <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-sm font-black text-[#172033]">
+                            <i class="fa-brands fa-google-drive mr-1.5 text-[#7b2631]" aria-hidden="true"></i> Folder Foto Mentah (Private)
+                        </h2>
+                        <p class="mt-0.5 text-[11px] text-slate-500">
+                            Folder privat di Drive untuk menaruh hasil pemotretan studio agar muncul di galeri pemilih foto QR pelanggan.
+                        </p>
+                    </div>
+                    @if (!empty($booking->raw_drive_folder_id))
+                        <span class="status-badge border border-emerald-200 bg-emerald-50 text-emerald-700">
+                            <i class="fa-solid fa-lock mr-1" aria-hidden="true"></i> Private · {{ $rawPhotoCount !== null ? $rawPhotoCount . ' Foto' : 'Siap' }}
+                        </span>
+                    @endif
+                </div>
+
+                @if (!empty($booking->raw_drive_folder_id))
+                    <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-3.5 text-xs space-y-2">
+                        <p class="font-semibold text-[#172033]">
+                            Subfolder: <code>{{ $booking->kode_booking }} - {{ $booking->nama_pelanggan }}</code>
+                        </p>
+                        <p class="text-[11px] text-slate-500">
+                            Unggah file JPG/PNG hasil pemotretan ke folder ini. Pelanggan hanya dapat melihat pratinjau di formulir QR tanpa menerima link folder mentah.
+                        </p>
+                        <div class="pt-1 flex flex-wrap items-center gap-2">
+                            <a href="https://drive.google.com/drive/folders/{{ $booking->raw_drive_folder_id }}" target="_blank" rel="noopener noreferrer"
+                                class="inline-flex items-center gap-1.5 rounded-md bg-[#172033] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#7b2631]">
+                                <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                                <span>Buka Folder Raw di Google Drive</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                            </a>
+                        </div>
+                    </div>
+                @elseif ($driveConfigured ?? false)
+                    <div class="rounded-md border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-950 space-y-2.5">
+                        <p>Folder foto mentah belum dibuat untuk booking ini (dibuat otomatis saat pembayaran dikonfirmasi / selesai, atau buat sekarang).</p>
+                        <form method="POST" action="{{ route('admin.booking.raw-folder', $booking->id_booking) }}">
+                            @csrf
+                            <button type="submit"
+                                class="rounded-md bg-[#7b2631] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#9c2e3c] cursor-pointer">
+                                <i class="fa-solid fa-folder-plus mr-1.5" aria-hidden="true"></i> Buat Folder Raw di Google Drive
+                            </button>
+                        </form>
+                    </div>
+                @else
+                    <p class="text-xs text-slate-500">
+                        Google Drive belum dihubungkan di <a href="{{ route('admin.settings.edit') }}#google-drive-integration" class="font-bold text-[#7b2631] underline">Pengaturan</a>.
+                    </p>
+                @endif
+            </div>
         </div>
 
         {{-- Kolom Kanan: Bukti Pembayaran & Verifikasi --}}

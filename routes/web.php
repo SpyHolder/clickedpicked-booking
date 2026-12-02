@@ -94,6 +94,7 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::get('/booking', [BookingController::class, 'adminIndex'])->name('booking.index');
     Route::get('/booking/{booking}', [BookingController::class, 'adminShow'])->name('booking.show');
     Route::patch('/booking/{booking}/status', [BookingController::class, 'updateStatus'])->name('booking.status');
+    Route::post('/booking/{booking}/raw-folder', [BookingController::class, 'createRawFolder'])->whereNumber('booking')->name('booking.raw-folder');
 
     // Payment verification (PRD 8.2)
     Route::get('/payment/{payment}/proof', [PaymentController::class, 'showProof'])->name('payment.proof');

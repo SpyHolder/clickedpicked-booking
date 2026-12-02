@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Contracts\DriveStorage;
 use App\Enums\BookingStatus;
 use App\Enums\RoomStatus;
 use App\Models\Booking;
@@ -11,9 +12,18 @@ use App\Utils\PhoneNormalizer;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class BookingService
 {
+    public function __construct(
+        private ?DriveStorage $driveStorage = null,
+    ) {}
+
+    private function drive(): DriveStorage
+    {
+        return $this->driveStorage ??= app(DriveStorage::class);
+    }
     /**
      * Generate kode booking: BK-XXXXXXXX (8 karakter dari base-32).
      * PRD 4.3 (dikonfirmasi).
@@ -281,7 +291,51 @@ class BookingService
         }
 
         $booking->update(['status_booking' => $newStatus->value]);
+
+        if (in_array($newStatus, [BookingStatus::CONFIRMED, BookingStatus::DONE], true)
+            && empty($booking->raw_drive_folder_id)
+            && $this->drive()->isConfigured()
+        ) {
+            try {
+                $this->drive()->ensureBookingRawFolder($booking);
+            } catch (\Throwable $e) {
+                Log::warning('Gagal membuat folder raw Google Drive saat perubahan status booking.', [
+                    'id_booking' => $booking->id_booking,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
         return ['success' => true, 'message' => 'Status booking berhasil diubah'];
+    }
+
+    /**
+     * Buat atau ambil folder raw Google Drive untuk satu booking secara eksplisit.
+     *
+     * @return array{success: bool, message: string, folder_id?: string}
+     */
+    public function ensureBookingRawFolder(Booking $booking): array
+    {
+        if (!$this->drive()->isConfigured()) {
+            return [
+                'success' => false,
+                'message' => 'Google Drive belum terhubung. Hubungkan OAuth 2.0 di menu Pengaturan terlebih dahulu.',
+            ];
+        }
+
+        try {
+            $folder = $this->drive()->ensureBookingRawFolder($booking);
+            return [
+                'success' => true,
+                'message' => 'Folder foto mentah (private) berhasil disiapkan di Google Drive.',
+                'folder_id' => $folder['folder_id'],
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'success' => false,
+                'message' => 'Gagal menyiapkan folder raw Google Drive: ' . $e->getMessage(),
+            ];
+        }
     }
 
     /**
