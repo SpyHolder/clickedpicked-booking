@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\RoomStatus;
 use App\Models\Room;
-use App\Models\RoomPackage;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,7 +13,6 @@ class SecurityAndBookingValidationTest extends TestCase
     use RefreshDatabase;
 
     private Room $studio;
-    private RoomPackage $package;
 
     protected function setUp(): void
     {
@@ -25,44 +23,46 @@ class SecurityAndBookingValidationTest extends TestCase
             'cabang' => 'batu_lima',
             'jenis_room' => 'photo_studio',
             'kapasitas' => 4,
+            'harga_per_orang' => 30000,
+            'durasi_menit' => 8,
+            'jeda_booking_menit' => 30,
             'status' => RoomStatus::AKTIF->value,
-        ]);
-
-        $this->package = RoomPackage::create([
-            'id_room' => $this->studio->id_room,
-            'harga' => 120000,
-            'tipe_harga' => 'per_sesi',
-            'durasi_menit' => 30,
-            'deskripsi_benefit' => 'Sesi 30 menit',
-            'is_active' => true,
         ]);
     }
 
-    public function test_step1_rejects_mismatched_package_or_inactive_room(): void
+    public function test_step1_rejects_photobooth_or_inactive_room(): void
     {
-        $otherRoom = Room::create([
-            'nama_room' => 'Room 3',
+        $inactiveStudio = Room::create([
+            'nama_room' => 'Room 9',
             'cabang' => 'batu_lima',
             'jenis_room' => 'photo_studio',
             'kapasitas' => 8,
+            'harga_per_orang' => 30000,
+            'durasi_menit' => 8,
+            'jeda_booking_menit' => 30,
+            'status' => RoomStatus::NONAKTIF->value,
+        ]);
+
+        $photoBooth = Room::create([
+            'nama_room' => 'Room 1',
+            'cabang' => 'jalan_merdeka',
+            'jenis_room' => 'photo_booth',
+            'kapasitas' => 4,
+            'harga_per_orang' => 0,
             'status' => RoomStatus::AKTIF->value,
         ]);
 
-        $otherPackage = RoomPackage::create([
-            'id_room' => $otherRoom->id_room,
-            'harga' => 150000,
-            'tipe_harga' => 'per_sesi',
-            'durasi_menit' => 30,
-            'is_active' => true,
-        ]);
-
-        // Paket milik Room 3 dipakai untuk Room 2 -> harus ditolak
         $this->post(route('booking.step1'), [
             'nama_pelanggan' => 'Andi',
             'no_hp_pelanggan' => '081234567890',
-            'id_room' => $this->studio->id_room,
-            'id_package' => $otherPackage->id_package,
-        ])->assertSessionHasErrors('id_package');
+            'id_room' => $inactiveStudio->id_room,
+        ])->assertSessionHasErrors('id_room');
+
+        $this->post(route('booking.step1'), [
+            'nama_pelanggan' => 'Andi',
+            'no_hp_pelanggan' => '081234567890',
+            'id_room' => $photoBooth->id_room,
+        ])->assertSessionHasErrors('id_room');
     }
 
     public function test_step2_rejects_date_beyond_90_days_and_excess_capacity(): void
@@ -73,7 +73,6 @@ class SecurityAndBookingValidationTest extends TestCase
                 'no_hp_pelanggan' => '6281234567890',
                 'email_pelanggan' => null,
                 'id_room' => $this->studio->id_room,
-                'id_package' => $this->package->id_package,
             ],
         ]);
 
@@ -93,7 +92,6 @@ class SecurityAndBookingValidationTest extends TestCase
         try {
             $slotsResponse = $this->getJson(route('booking.slots', [
                 'id_room' => $this->studio->id_room,
-                'id_package' => $this->package->id_package,
                 'tanggal_sesi' => now()->toDateString(),
             ]))->assertOk();
 
@@ -111,7 +109,6 @@ class SecurityAndBookingValidationTest extends TestCase
                     'no_hp_pelanggan' => '6281234567890',
                     'email_pelanggan' => null,
                     'id_room' => $this->studio->id_room,
-                    'id_package' => $this->package->id_package,
                 ],
             ]);
 

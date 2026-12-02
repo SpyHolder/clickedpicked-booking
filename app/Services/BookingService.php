@@ -74,14 +74,7 @@ class BookingService
             }
 
             // Cek bentrok blok penuh (jeda antar booking) dengan lockForUpdate
-            $activeBookingsForDay = BookingDetail::where('id_room', $draft['id_room'])
-                ->where('tanggal_sesi', $tanggalSesi)
-                ->whereHas('booking', function ($q) {
-                    $q->whereIn('status_booking', [
-                        BookingStatus::PENDING->value,
-                        BookingStatus::CONFIRMED->value,
-                    ]);
-                })
+            $activeBookingsForDay = $this->activeDayBookingsQuery((int) $draft['id_room'], $tanggalSesi)
                 ->lockForUpdate()
                 ->get(['id_detail', 'jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
 
@@ -146,14 +139,7 @@ class BookingService
         $blockingDuration = $room->blockingDurationMenit();
 
         // Slot booking yang sudah ada (pending/confirmed)
-        $bookedSlots = BookingDetail::where('id_room', $roomId)
-            ->where('tanggal_sesi', $date)
-            ->whereHas('booking', function ($q) {
-                $q->whereIn('status_booking', [
-                    BookingStatus::PENDING->value,
-                    BookingStatus::CONFIRMED->value,
-                ]);
-            })
+        $bookedSlots = $this->activeDayBookingsQuery($roomId, $date)
             ->get(['jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
 
         // Generate slot mulai 08:00 sampai 21:00 sesuai interval jeda booking
@@ -188,17 +174,25 @@ class BookingService
      */
     public function checkSlotAvailability(int $roomId, string $date, string $jamMulai, string $jamBlokSelesai): bool
     {
-        $bookedSlots = BookingDetail::where('id_room', $roomId)
-            ->where('tanggal_sesi', $date)
+        $bookedSlots = $this->activeDayBookingsQuery($roomId, $date)
+            ->get(['jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
+
+        return !$this->hasTimeConflict($bookedSlots, substr($jamMulai, 0, 5), substr($jamBlokSelesai, 0, 5));
+    }
+
+    /**
+     * Query detail booking aktif (Pending/Confirmed) pada satu studio dan tanggal sesi tertentu.
+     */
+    private function activeDayBookingsQuery(int $roomId, string $date)
+    {
+        return BookingDetail::where('id_room', $roomId)
+            ->whereDate('tanggal_sesi', $date)
             ->whereHas('booking', function ($q) {
                 $q->whereIn('status_booking', [
                     BookingStatus::PENDING->value,
                     BookingStatus::CONFIRMED->value,
                 ]);
-            })
-            ->get(['jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
-
-        return !$this->hasTimeConflict($bookedSlots, substr($jamMulai, 0, 5), substr($jamBlokSelesai, 0, 5));
+            });
     }
 
     /**

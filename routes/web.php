@@ -67,11 +67,6 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::put('/studio/{room}', [RoomController::class, 'update'])->name('studio.update');
     Route::patch('/studio/{room}/status', [RoomController::class, 'toggleStatus'])->name('studio.status');
 
-    // Paket per studio — hanya toggle is_active (PRD 8.2)
-    Route::get('/studio/{room}/packages', [RoomController::class, 'showPackages'])->name('studio.packages');
-    Route::post('/studio/{room}/packages', [RoomController::class, 'storePackage'])->name('studio.packages.store');
-    Route::put('/studio/{room}/packages/{package}', [RoomController::class, 'updatePackage'])->name('studio.packages.update');
-
     // Gambar studio (PRD 8.2)
     Route::post('/studio/{room}/images', [RoomController::class, 'uploadImage'])->name('studio.images.store');
     Route::delete('/studio/{room}/images/{image}', [RoomController::class, 'deleteImage'])->name('studio.images.destroy');

@@ -340,32 +340,27 @@ class PhotoEditTest extends TestCase
             ->assertRedirect(route('admin.login'));
     }
 
-    public function test_admin_can_update_studio_package(): void
+    public function test_admin_can_update_studio_pricing_and_durations(): void
     {
-        $package = \App\Models\RoomPackage::create([
-            'id_room' => $this->activeRoom->id_room,
-            'tipe_harga' => 'Paket Awal',
-            'harga' => 100000,
-            'durasi_menit' => 45,
-            'deskripsi_benefit' => 'Benefit lama',
-            'is_active' => true,
-        ]);
-
         $this->actingAs($this->admin, 'admin')
-            ->put(route('admin.studio.packages.update', [$this->activeRoom->id_room, $package->id_package]), [
-                'tipe_harga' => 'Paket Premium 60M',
-                'harga' => 250000,
-                'durasi_menit' => 60,
-                'deskripsi_benefit' => 'Benefit baru lengkap',
-                'is_active' => '1',
+            ->put(route('admin.studio.update', $this->activeRoom->id_room), [
+                'nama_room' => 'Studio Utama',
+                'cabang' => 'batu_lima',
+                'jenis_room' => 'photo_studio',
+                'kapasitas' => 8,
+                'harga_per_orang' => 45000,
+                'durasi_menit' => 10,
+                'jeda_booking_menit' => 30,
+                'deskripsi' => 'Studio dengan tarif per orang baru',
             ])
+            ->assertRedirect(route('admin.studio.index', ['tab' => 'batu_lima']))
             ->assertSessionHas('success');
 
-        $package->refresh();
-        $this->assertEquals('Paket Premium 60M', $package->tipe_harga);
-        $this->assertEquals(250000, (int) $package->harga);
-        $this->assertEquals(60, $package->durasi_menit);
-        $this->assertEquals('Benefit baru lengkap', $package->deskripsi_benefit);
-        $this->assertTrue($package->is_active);
+        $this->activeRoom->refresh();
+        $this->assertEquals(8, $this->activeRoom->kapasitas);
+        $this->assertEquals(45000, (int) $this->activeRoom->harga_per_orang);
+        $this->assertEquals(10, $this->activeRoom->durasi_menit);
+        $this->assertEquals(30, $this->activeRoom->jeda_booking_menit);
+        $this->assertEquals('Studio dengan tarif per orang baru', $this->activeRoom->deskripsi);
     }
 }
