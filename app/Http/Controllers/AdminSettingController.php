@@ -65,8 +65,42 @@ class AdminSettingController extends Controller
             'templates' => $templates,
             'driveStatus' => $this->driveStorage->getConnectionStatus(),
             'driveFolderId' => (string) config('services.google_drive.folder_id', ''),
+            'driveRawFolderId' => (string) (Setting::getValue('google_drive_raw_folder_id') ?: config('services.google_drive.raw_folder_id', '')),
             'driveRedirectUri' => route('admin.settings.google-drive.callback'),
         ]);
+    }
+
+    /**
+     * Simpan Folder Induk Google Drive untuk foto mentah (raw sesi) secara terpisah dari folder hasil edit.
+     */
+    public function updateRawFolder(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'google_drive_raw_folder_id' => 'nullable|string|max:500',
+        ]);
+
+        $raw = trim((string) ($validated['google_drive_raw_folder_id'] ?? ''));
+        if ($raw !== '' && preg_match('#/folders/([a-zA-Z0-9_-]+)#', $raw, $matches)) {
+            $raw = $matches[1];
+        }
+
+        if ($raw === '') {
+            Setting::where('key', 'google_drive_raw_folder_id')->delete();
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('success', 'Pengaturan Folder Raw Sesi dikosongkan (mengikuti nilai .env bila ada).');
+        }
+
+        Setting::setValue(
+            'google_drive_raw_folder_id',
+            $raw,
+            'text',
+            'ID Folder Induk Google Drive untuk foto mentah (raw sesi studio, private)'
+        );
+
+        return redirect()
+            ->route('admin.settings.edit')
+            ->with('success', 'Folder Induk Foto Mentah (Raw Sesi) berhasil disimpan.');
     }
 
     /**

@@ -14,7 +14,16 @@ class Booking extends Model
     protected $primaryKey = 'id_booking';
     public $incrementing = true;
 
-    protected $fillable = ['kode_booking', 'nama_pelanggan', 'no_hp_pelanggan', 'email_pelanggan', 'tanggal_booking', 'status_booking', 'total_harga'];
+    protected $fillable = [
+        'kode_booking',
+        'nama_pelanggan',
+        'no_hp_pelanggan',
+        'email_pelanggan',
+        'tanggal_booking',
+        'status_booking',
+        'total_harga',
+        'raw_drive_folder_id',
+    ];
 
     protected function casts(): array
     {

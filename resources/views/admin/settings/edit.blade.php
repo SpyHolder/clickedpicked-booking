@@ -52,7 +52,7 @@
 
         <div class="grid gap-4 md:grid-cols-2">
             <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Folder Induk Google Drive</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Folder Induk Hasil Edit (Publik via Link)</p>
                 @if ($driveFolderId !== '')
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <code class="rounded bg-white px-2 py-1 text-xs font-mono text-[#172033] border border-slate-200 break-all">{{ $driveFolderId }}</code>
@@ -62,26 +62,47 @@
                             <span>Buka Folder</span>
                         </a>
                     </div>
-                    <p class="text-[11px] text-slate-500">Subfolder otomatis dibuat dengan format <code>KODE - Nama Pelanggan</code> di dalam folder ini.</p>
+                    <p class="text-[11px] text-slate-500">Subfolder hasil edit dibuat dengan format <code>ED-XXXX - Nama Pelanggan</code> dan dibagikan ke WhatsApp.</p>
                 @else
                     <p class="text-xs font-semibold text-slate-700">Belum disetel (subfolder akan dibuat di Root My Drive).</p>
-                    <p class="text-[11px] text-slate-500">Isi <code>GOOGLE_DRIVE_FOLDER_ID</code> di file <code>.env</code> jika ingin menaruh semua subfolder ke folder khusus studio.</p>
+                    <p class="text-[11px] text-slate-500">Isi <code>GOOGLE_DRIVE_FOLDER_ID</code> di file <code>.env</code> untuk menaruh folder hasil edit di lokasi khusus.</p>
                 @endif
             </div>
 
             <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Authorized Redirect URI (Google Cloud Console)</p>
-                <div class="flex items-center gap-2">
-                    <code id="drive-redirect-uri-text" class="flex-1 rounded bg-white px-2 py-1 text-xs font-mono text-[#172033] border border-slate-200 break-all">{{ $driveRedirectUri }}</code>
-                    <button type="button" id="copy-drive-redirect-btn"
-                        class="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#172033] transition hover:bg-slate-50 cursor-pointer"
-                        title="Salin Redirect URI">
-                        <i class="fa-regular fa-copy" aria-hidden="true"></i>
-                        <span id="copy-drive-redirect-label" class="ml-1">Salin</span>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Folder Induk Foto Mentah / Raw Sesi (Private)</p>
+                <form method="POST" action="{{ route('admin.settings.google-drive.raw-folder') }}" class="flex flex-wrap items-center gap-2">
+                    @csrf
+                    @method('PATCH')
+                    <input type="text" name="google_drive_raw_folder_id" value="{{ old('google_drive_raw_folder_id', $driveRawFolderId) }}"
+                        placeholder="Tempel ID atau link folder Drive Raw..."
+                        class="flex-1 min-w-[180px] rounded bg-white px-2.5 py-1.5 text-xs font-mono text-[#172033] border border-slate-300 focus:border-[#7b2631] focus:outline-none">
+                    <button type="submit"
+                        class="shrink-0 rounded-md bg-[#172033] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7b2631] cursor-pointer">
+                        Simpan
                     </button>
-                </div>
-                <p class="text-[11px] text-slate-500">Pastikan URI di atas terdaftar persis pada Authorized redirect URIs di OAuth 2.0 Client Google Cloud Console Anda.</p>
+                </form>
+                <p class="text-[11px] text-slate-500">
+                    Dipisah dari folder hasil edit. Subfolder <code>BK-XXXX - Nama</code> tetap <strong>private</strong> dan hanya tampil sebagai galeri pilih foto di halaman QR.
+                    @if ($driveRawFolderId !== '')
+                        <a href="https://drive.google.com/drive/folders/{{ $driveRawFolderId }}" target="_blank" rel="noopener noreferrer" class="ml-1 font-bold text-[#7b2631] hover:underline">Buka Folder Raw</a>
+                    @endif
+                </p>
             </div>
+        </div>
+
+        <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Authorized Redirect URI (Google Cloud Console)</p>
+            <div class="flex items-center gap-2">
+                <code id="drive-redirect-uri-text" class="flex-1 rounded bg-white px-2 py-1 text-xs font-mono text-[#172033] border border-slate-200 break-all">{{ $driveRedirectUri }}</code>
+                <button type="button" id="copy-drive-redirect-btn"
+                    class="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#172033] transition hover:bg-slate-50 cursor-pointer"
+                    title="Salin Redirect URI">
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                    <span id="copy-drive-redirect-label" class="ml-1">Salin</span>
+                </button>
+            </div>
+            <p class="text-[11px] text-slate-500">Pastikan URI di atas terdaftar persis pada Authorized redirect URIs di OAuth 2.0 Client Google Cloud Console Anda.</p>
         </div>
 
         @if (!$driveStatus['has_client_config'])

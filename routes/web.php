@@ -80,6 +80,7 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::put('/pengaturan', [AdminSettingController::class, 'update'])->name('settings.update');
     Route::get('/pengaturan/google-drive/connect', [AdminSettingController::class, 'connectGoogleDrive'])->name('settings.google-drive.connect');
     Route::get('/pengaturan/google-drive/callback', [AdminSettingController::class, 'googleDriveCallback'])->name('settings.google-drive.callback');
+    Route::patch('/pengaturan/google-drive/raw-folder', [AdminSettingController::class, 'updateRawFolder'])->name('settings.google-drive.raw-folder');
     Route::delete('/pengaturan/google-drive', [AdminSettingController::class, 'disconnectGoogleDrive'])->name('settings.google-drive.disconnect');
 
     // Katalog Frame (untuk Photo Studio Room 2 & Room 3 Batu Lima)

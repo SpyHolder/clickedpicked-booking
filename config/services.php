@@ -42,6 +42,7 @@ return [
         'client_email' => env('GOOGLE_DRIVE_CLIENT_EMAIL'),
         'private_key' => env('GOOGLE_DRIVE_PRIVATE_KEY'),
         'folder_id' => env('GOOGLE_DRIVE_FOLDER_ID'),
+        'raw_folder_id' => env('GOOGLE_DRIVE_RAW_FOLDER_ID'),
     ],
 
 ];
