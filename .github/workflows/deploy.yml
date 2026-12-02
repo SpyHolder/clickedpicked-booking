@@ -6,6 +6,7 @@ on:
       - master
       - main
       - feat/frontend-brand-revamp
+      - deployment
   workflow_dispatch:
 
 concurrency:
@@ -110,7 +111,7 @@ jobs:
 
           if [ -f "compose.yaml" ] && command -v docker >/dev/null 2>&1 && docker compose ps -a -q 2>/dev/null | grep -q .; then
             echo "Deploying with Docker Compose..."
-            docker compose up -d --build --wait
+            docker compose up -d --build
             docker compose exec -T app php artisan migrate --force
             docker compose exec -T app php artisan optimize:clear
             docker compose exec -T app php artisan config:cache
