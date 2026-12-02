@@ -164,9 +164,39 @@
                     </span>
                 </div>
 
-                {{-- Ringkasan Frame yang Dipilih Pelanggan --}}
-                <div class="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-md border border-slate-200 bg-[#f8f7f2] p-3.5">
-                    <div>
+                {{-- Ringkasan & Preview Frame yang Dipilih Pelanggan --}}
+                <div class="mt-3 flex flex-wrap items-start gap-4 rounded-md border border-slate-200 bg-[#f8f7f2] p-3.5">
+                    @if ($editRequest->jenis_layanan !== 'custom_frame' && $editRequest->frame)
+                        @php
+                            $selectedFrame = $editRequest->frame;
+                            $framePreviewUrl = $selectedFrame->preview_path ? asset('storage/' . $selectedFrame->preview_path) : null;
+                        @endphp
+                        <div class="shrink-0">
+                            @if ($framePreviewUrl)
+                                <button type="button"
+                                    class="admin-zoom-preview-btn group relative block h-28 w-20 overflow-hidden rounded-md border border-slate-300 bg-white shadow-2xs transition hover:border-[#7b2631] cursor-pointer"
+                                    data-preview-src="{{ $framePreviewUrl }}"
+                                    data-preview-title="{{ $selectedFrame->kode_frame }} — {{ $selectedFrame->nama_frame }}"
+                                    title="Klik untuk memperbesar preview frame">
+                                    <img src="{{ $framePreviewUrl }}"
+                                        alt="Preview {{ $selectedFrame->nama_frame }}"
+                                        class="h-full w-full object-contain p-1 transition duration-200 group-hover:scale-105">
+                                    <span class="absolute bottom-1 right-1 rounded bg-[#172033]/80 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                                        <i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i>
+                                    </span>
+                                </button>
+                            @else
+                                <div class="flex h-28 w-20 flex-col items-center justify-center gap-1 rounded-md border border-slate-300 p-1.5 shadow-2xs"
+                                    style="background-color: {{ $selectedFrame->warna_aksen ?: '#172033' }}">
+                                    @for ($s = 1; $s <= min((int) $selectedFrame->jumlah_slot, 4); $s++)
+                                        <div class="w-full flex-1 rounded-[2px] bg-white/85"></div>
+                                    @endfor
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+
+                    <div class="min-w-0 flex-1">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Jenis Layanan & Frame</p>
                         @if ($editRequest->jenis_layanan === 'custom_frame')
                             <p class="mt-0.5 text-sm font-black text-[#7b2631]">
@@ -181,6 +211,25 @@
                                     Template Studio ({{ $editRequest->jumlah_slot ?? $editRequest->items->count() }} Slot)
                                 @endif
                             </p>
+                            @if ($editRequest->frame?->deskripsi)
+                                <p class="mt-1 text-xs text-slate-600">{{ $editRequest->frame->deskripsi }}</p>
+                            @endif
+                            @if (!empty($framePreviewUrl))
+                                <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                                    <button type="button"
+                                        class="admin-zoom-preview-btn inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#172033] hover:bg-slate-100 cursor-pointer"
+                                        data-preview-src="{{ $framePreviewUrl }}"
+                                        data-preview-title="{{ $editRequest->frame->kode_frame }} — {{ $editRequest->frame->nama_frame }}">
+                                        <i class="fa-solid fa-expand text-[10px]" aria-hidden="true"></i>
+                                        <span>Perbesar Preview Frame</span>
+                                    </button>
+                                    <a href="{{ $framePreviewUrl }}" target="_blank" rel="noopener noreferrer"
+                                        class="inline-flex items-center gap-1 text-[11px] font-bold text-[#7b2631] hover:underline">
+                                        <span>Buka di Tab Baru</span>
+                                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                                    </a>
+                                </div>
+                            @endif
                         @endif
                     </div>
                 </div>
@@ -194,11 +243,15 @@
                         <div class="flex flex-wrap items-center justify-between gap-3 p-3.5">
                             <div class="flex items-center gap-3 min-w-0">
                                 @if ($hasRawSource)
-                                    <div class="h-14 w-14 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-100">
+                                    <button type="button"
+                                        class="admin-zoom-preview-btn group relative h-14 w-14 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-100 hover:border-[#7b2631] cursor-pointer"
+                                        data-preview-src="{{ route('admin.edit-foto.item.raw-thumb', [$editRequest->id_request, $item->id_item]) }}"
+                                        data-preview-title="Slot #{{ $idx + 1 }} — {{ $item->nama_file }}"
+                                        title="Klik untuk memperbesar foto">
                                         <img src="{{ route('admin.edit-foto.item.raw-thumb', [$editRequest->id_request, $item->id_item]) }}"
                                             alt="{{ $item->nama_file }}"
-                                            class="h-full w-full object-cover" loading="lazy">
-                                    </div>
+                                            class="h-full w-full object-cover transition group-hover:scale-105" loading="lazy">
+                                    </button>
                                 @endif
                                 <span class="inline-flex h-6 w-16 shrink-0 items-center justify-center rounded bg-[#172033] text-[11px] font-bold text-white">
                                     Slot #{{ $idx + 1 }}
@@ -629,11 +682,62 @@
             </div>
         </div>
     </div>
+
+    {{-- Modal Zoom Preview Frame & Foto Slot --}}
+    <div id="admin-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#172033]/80 p-4 backdrop-blur-xs">
+        <div class="relative w-full max-w-2xl overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+                <h3 id="admin-preview-modal-title" class="text-sm font-black text-[#172033]">Preview</h3>
+                <button type="button" id="admin-preview-modal-close"
+                    class="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    aria-label="Tutup preview">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="flex max-h-[75vh] items-center justify-center bg-slate-100 p-4">
+                <img id="admin-preview-modal-img" src="" alt="Preview" class="max-h-[68vh] w-auto rounded object-contain">
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
 
 @push('scripts')
 <script>
+(function () {
+    const modal = document.getElementById('admin-preview-modal');
+    const modalImg = document.getElementById('admin-preview-modal-img');
+    const modalTitle = document.getElementById('admin-preview-modal-title');
+    const closeBtn = document.getElementById('admin-preview-modal-close');
+
+    function closePreviewModal() {
+        modal?.classList.add('hidden');
+        modal?.classList.remove('flex');
+    }
+
+    document.querySelectorAll('.admin-zoom-preview-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const src = this.getAttribute('data-preview-src');
+            const title = this.getAttribute('data-preview-title') || 'Preview';
+            if (!modal || !modalImg || !src) return;
+            modalImg.src = src;
+            if (modalTitle) modalTitle.textContent = title;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+    });
+
+    closeBtn?.addEventListener('click', closePreviewModal);
+    modal?.addEventListener('click', function (e) {
+        if (e.target === modal) closePreviewModal();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+            closePreviewModal();
+        }
+    });
+})();
+
 document.getElementById('copy-drive-folder-btn')?.addEventListener('click', function () {
     const urlText = document.getElementById('drive-folder-url-text')?.textContent?.trim();
     const label = document.getElementById('copy-drive-folder-label');

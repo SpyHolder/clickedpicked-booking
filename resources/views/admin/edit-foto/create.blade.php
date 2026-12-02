@@ -81,11 +81,24 @@
                     <select id="id_frame" name="id_frame" class="field-input">
                         <option value="">-- Pilih Frame --</option>
                         @foreach ($frames ?? [] as $frame)
-                            <option value="{{ $frame->id_frame }}" data-slots="{{ $frame->jumlah_slot }}" @selected(old('id_frame') == $frame->id_frame)>
+                            <option value="{{ $frame->id_frame }}"
+                                data-slots="{{ $frame->jumlah_slot }}"
+                                data-preview-url="{{ $frame->preview_path ? asset('storage/' . $frame->preview_path) : '' }}"
+                                data-accent="{{ $frame->warna_aksen ?: '#172033' }}"
+                                data-deskripsi="{{ $frame->deskripsi ?? '' }}"
+                                @selected(old('id_frame') == $frame->id_frame)>
                                 {{ $frame->kode_frame }} — {{ $frame->nama_frame }} ({{ $frame->jumlah_slot }} Slot)
                             </option>
                         @endforeach
                     </select>
+                </div>
+            </div>
+
+            <div id="admin-frame-preview-box" class="hidden flex items-center gap-3 rounded-md border border-[#e3e1db] bg-[#f8f7f2] p-3">
+                <div id="admin-frame-preview-media" class="h-20 w-14 shrink-0 overflow-hidden rounded border border-slate-300 bg-white"></div>
+                <div class="min-w-0">
+                    <p id="admin-frame-preview-title" class="text-xs font-black text-[#172033]"></p>
+                    <p id="admin-frame-preview-desc" class="mt-0.5 text-[11px] text-slate-600"></p>
                 </div>
             </div>
 
@@ -152,6 +165,54 @@
     const kodeInput = document.getElementById('kode_booking');
     const statusMsg = document.getElementById('lookup-status-msg');
     const frameSelect = document.getElementById('id_frame');
+    const jenisSelect = document.getElementById('jenis_layanan');
+    const frameWrap = document.getElementById('admin-frame-select-wrap');
+    const framePreviewBox = document.getElementById('admin-frame-preview-box');
+    const framePreviewMedia = document.getElementById('admin-frame-preview-media');
+    const framePreviewTitle = document.getElementById('admin-frame-preview-title');
+    const framePreviewDesc = document.getElementById('admin-frame-preview-desc');
+
+    function renderSelectedFramePreview() {
+        if (!framePreviewBox || !frameSelect) return;
+        const isCustom = jenisSelect?.value === 'custom_frame';
+        frameWrap?.classList.toggle('hidden', isCustom);
+
+        const opt = frameSelect.options[frameSelect.selectedIndex];
+        if (isCustom || !opt || !opt.value) {
+            framePreviewBox.classList.add('hidden');
+            return;
+        }
+
+        const previewUrl = opt.getAttribute('data-preview-url') || '';
+        const accent = opt.getAttribute('data-accent') || '#172033';
+        const slots = Math.min(4, Math.max(1, parseInt(opt.getAttribute('data-slots') || '2', 10)));
+        const desc = opt.getAttribute('data-deskripsi') || '';
+
+        if (framePreviewMedia) {
+            framePreviewMedia.innerHTML = '';
+            if (previewUrl) {
+                const img = document.createElement('img');
+                img.src = previewUrl;
+                img.alt = opt.textContent?.trim() || 'Preview Frame';
+                img.className = 'h-full w-full object-contain p-0.5';
+                framePreviewMedia.appendChild(img);
+            } else {
+                const box = document.createElement('div');
+                box.className = 'flex h-full w-full flex-col gap-0.5 p-1';
+                box.style.backgroundColor = accent;
+                for (let s = 0; s < slots; s++) {
+                    const slotEl = document.createElement('div');
+                    slotEl.className = 'w-full flex-1 rounded-[1px] bg-white/85';
+                    box.appendChild(slotEl);
+                }
+                framePreviewMedia.appendChild(box);
+            }
+        }
+
+        if (framePreviewTitle) framePreviewTitle.textContent = opt.textContent?.trim() || '';
+        if (framePreviewDesc) framePreviewDesc.textContent = desc;
+        framePreviewBox.classList.remove('hidden');
+    }
 
     function createRow(idx) {
         const div = document.createElement('div');
@@ -185,6 +246,7 @@
     }
 
     frameSelect?.addEventListener('change', function () {
+        renderSelectedFramePreview();
         const opt = this.options[this.selectedIndex];
         const slots = parseInt(opt?.getAttribute('data-slots') || '0', 10);
         if (!slots) return;
@@ -199,6 +261,9 @@
         }
         reindex();
     });
+
+    jenisSelect?.addEventListener('change', renderSelectedFramePreview);
+    renderSelectedFramePreview();
 
     addBtn?.addEventListener('click', function () {
         const rows = container.querySelectorAll('.photo-item-row');

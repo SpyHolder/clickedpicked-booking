@@ -567,4 +567,74 @@ class PhotoEditTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_admin_edit_foto_show_and_create_display_frame_preview(): void
+    {
+        $frameWithImage = \App\Models\Frame::create([
+            'kode_frame' => 'FR-PREV01',
+            'nama_frame' => 'Classic Cream Preview',
+            'jumlah_slot' => 2,
+            'warna_aksen' => '#f3f0e8',
+            'preview_path' => 'frames/fr-01-minimalist-cream.svg',
+            'deskripsi' => 'Frame 2 slot dengan preview SVG',
+            'is_active' => true,
+        ]);
+
+        $frameAccentOnly = \App\Models\Frame::create([
+            'kode_frame' => 'FR-ACC02',
+            'nama_frame' => 'Solid Burgundy Strip',
+            'jumlah_slot' => 3,
+            'warna_aksen' => '#7b2631',
+            'preview_path' => null,
+            'is_active' => true,
+        ]);
+
+        $reqWithImage = PhotoEditRequest::create([
+            'kode_request' => 'ED-PREV001',
+            'id_room' => $this->activeRoom->id_room,
+            'jenis_layanan' => 'foto_frame',
+            'id_frame' => $frameWithImage->id_frame,
+            'jumlah_slot' => 2,
+            'sumber' => 'qr',
+            'nama_pelanggan' => 'Rani Preview',
+            'nomor_wa' => '6281234560001',
+            'persetujuan_data' => true,
+            'status_edit' => EditStatus::DIPROSES->value,
+            'handled_by' => $this->admin->id_admin,
+        ]);
+
+        $reqAccentOnly = PhotoEditRequest::create([
+            'kode_request' => 'ED-PREV002',
+            'id_room' => $this->activeRoom->id_room,
+            'jenis_layanan' => 'foto_frame',
+            'id_frame' => $frameAccentOnly->id_frame,
+            'jumlah_slot' => 3,
+            'sumber' => 'qr',
+            'nama_pelanggan' => 'Dito Accent',
+            'nomor_wa' => '6281234560002',
+            'persetujuan_data' => true,
+            'status_edit' => EditStatus::DIPROSES->value,
+            'handled_by' => $this->admin->id_admin,
+        ]);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.edit-foto.show', $reqWithImage->id_request))
+            ->assertOk()
+            ->assertSee('frames/fr-01-minimalist-cream.svg', false)
+            ->assertSee('Perbesar Preview Frame')
+            ->assertSee('admin-preview-modal')
+            ->assertSee('Frame 2 slot dengan preview SVG');
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.edit-foto.show', $reqAccentOnly->id_request))
+            ->assertOk()
+            ->assertSee('background-color: #7b2631', false)
+            ->assertDontSee('Perbesar Preview Frame');
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.edit-foto.create'))
+            ->assertOk()
+            ->assertSee('admin-frame-preview-box')
+            ->assertSee('data-preview-url=', false);
+    }
 }
