@@ -114,6 +114,7 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::post('/edit-foto/{editRequest}/reject', [PhotoEditController::class, 'reject'])->whereNumber('editRequest')->name('edit-foto.reject');
     Route::post('/edit-foto/{editRequest}/claim', [PhotoEditController::class, 'claim'])->whereNumber('editRequest')->name('edit-foto.claim');
     Route::post('/edit-foto/{editRequest}/upload', [PhotoEditController::class, 'uploadPhotos'])->whereNumber('editRequest')->name('edit-foto.upload');
+    Route::post('/edit-foto/{editRequest}/sync-drive', [PhotoEditController::class, 'syncToDrive'])->whereNumber('editRequest')->name('edit-foto.sync-drive');
     Route::post('/edit-foto/{editRequest}/photos/{photo}/retry', [PhotoEditController::class, 'retryUpload'])->whereNumber(['editRequest', 'photo'])->name('edit-foto.photo.retry');
     Route::delete('/edit-foto/{editRequest}/photos/{photo}', [PhotoEditController::class, 'deletePhoto'])->whereNumber(['editRequest', 'photo'])->name('edit-foto.photo.destroy');
     Route::get('/edit-foto/{editRequest}/status', [PhotoEditController::class, 'adminStatus'])->whereNumber('editRequest')->name('edit-foto.status');

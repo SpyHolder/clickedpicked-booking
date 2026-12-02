@@ -313,6 +313,62 @@ class GoogleDriveIntegrationTest extends TestCase
         $this->assertSame('temp:' . $localPath, $photo->fresh()->drive_url);
     }
 
+    public function test_admin_can_sync_existing_local_photos_to_google_drive(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+        ]);
+
+        Storage::fake('public');
+        Storage::fake('private');
+        Queue::fake();
+
+        $editRequest = $this->createProcessingEditRequest('ED-SYNC001');
+        $editRequest->update([
+            'drive_folder_id' => 'local-folder:ED-SYNC001',
+            'drive_folder_url' => route('edit-foto.status', 'ED-SYNC001'),
+        ]);
+
+        $publicPath = 'edited-photos/ED-SYNC001/local_photo.jpg';
+        Storage::disk('public')->put($publicPath, 'fake-image-content');
+
+        $photo = EditedPhoto::create([
+            'id_request' => $editRequest->id_request,
+            'kategori_hasil' => 'foto_frame',
+            'nama_file' => 'local_photo.jpg',
+            'drive_file_id' => 'local:' . $publicPath,
+            'drive_url' => asset('storage/' . $publicPath),
+            'mime_type' => 'image/jpeg',
+            'ukuran_file' => 18,
+            'uploaded_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.edit-foto.show', $editRequest->id_request))
+            ->assertOk()
+            ->assertSee('Kirim 1 Foto ke Google Drive');
+
+        $syncResp = $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.edit-foto.sync-drive', $editRequest->id_request));
+
+        $syncResp->assertRedirect()
+            ->assertSessionHas('success');
+
+        Queue::assertPushed(UploadToDriveJob::class, 1);
+        Storage::disk('public')->assertMissing($publicPath);
+
+        $editRequest->refresh();
+        $photo->refresh();
+
+        $this->assertNull($editRequest->drive_folder_id);
+        $this->assertNull($editRequest->drive_folder_url);
+        $this->assertNull($photo->drive_file_id);
+        $this->assertStringStartsWith('temp:', (string) $photo->drive_url);
+        Storage::disk('private')->assertExists(substr((string) $photo->drive_url, 5));
+    }
+
     public function test_service_account_jwt_token_exchange_works(): void
     {
         $opensslOptions = [

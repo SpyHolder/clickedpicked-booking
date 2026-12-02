@@ -331,7 +331,12 @@ class PhotoEditService
                 $savedCount++;
             }
 
-            if (!$useDrive && $savedCount > 0 && empty($editRequest->drive_folder_url)) {
+            if ($useDrive && $savedCount > 0 && str_starts_with((string) $editRequest->drive_folder_id, 'local-folder:')) {
+                $editRequest->update([
+                    'drive_folder_id' => null,
+                    'drive_folder_url' => null,
+                ]);
+            } elseif (!$useDrive && $savedCount > 0 && empty($editRequest->drive_folder_url)) {
                 $editRequest->update([
                     'drive_folder_id' => 'local-folder:' . $editRequest->kode_request,
                     'drive_folder_url' => route('edit-foto.status', $editRequest->kode_request),
@@ -355,6 +360,80 @@ class PhotoEditService
             'message' => $useDrive
                 ? "{$savedCount} file diterima dan sedang diunggah ke Google Drive."
                 : "{$savedCount} file hasil edit berhasil diunggah.",
+        ];
+    }
+
+    /**
+     * Pindahkan foto yang sebelumnya tersimpan di disk lokal server ke antrean upload Google Drive.
+     */
+    public function syncLocalPhotosToDrive(PhotoEditRequest $editRequest): array
+    {
+        if (!$this->drive()->isConfigured()) {
+            return [
+                'success' => false,
+                'message' => 'Google Drive belum terhubung. Hubungkan terlebih dahulu di menu Pengaturan.',
+            ];
+        }
+
+        $localPhotos = $editRequest->editedPhotos()
+            ->where('drive_file_id', 'like', 'local:%')
+            ->get();
+
+        if ($localPhotos->isEmpty()) {
+            return [
+                'success' => false,
+                'message' => 'Tidak ada foto lokal yang perlu dikirim ke Google Drive.',
+            ];
+        }
+
+        $jobsToDispatch = [];
+        $migratedCount = 0;
+
+        DB::transaction(function () use ($editRequest, $localPhotos, &$jobsToDispatch, &$migratedCount) {
+            if (str_starts_with((string) $editRequest->drive_folder_id, 'local-folder:')) {
+                $editRequest->update([
+                    'drive_folder_id' => null,
+                    'drive_folder_url' => null,
+                ]);
+            }
+
+            foreach ($localPhotos as $photo) {
+                $publicPath = substr((string) $photo->drive_file_id, 6);
+                if (!Storage::disk('public')->exists($publicPath)) {
+                    continue;
+                }
+
+                $safeName = time() . '_' . Str::lower(Str::random(4)) . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $photo->nama_file);
+                $tempPath = 'temp-edited/' . $editRequest->kode_request . '/' . $safeName;
+
+                Storage::disk('private')->put($tempPath, Storage::disk('public')->get($publicPath));
+                Storage::disk('public')->delete($publicPath);
+
+                $photo->update([
+                    'drive_file_id' => null,
+                    'drive_url' => 'temp:' . $tempPath,
+                    'uploaded_at' => null,
+                ]);
+
+                $jobsToDispatch[] = [$photo->id_photo, $tempPath];
+                $migratedCount++;
+            }
+        });
+
+        if ($migratedCount === 0) {
+            return [
+                'success' => false,
+                'message' => 'Berkas foto lokal tidak ditemukan di penyimpanan server.',
+            ];
+        }
+
+        foreach ($jobsToDispatch as [$photoId, $tempPath]) {
+            UploadToDriveJob::dispatch($photoId, $tempPath);
+        }
+
+        return [
+            'success' => true,
+            'message' => "{$migratedCount} foto lokal dipindahkan ke antrean unggahan Google Drive.",
         ];
     }
 

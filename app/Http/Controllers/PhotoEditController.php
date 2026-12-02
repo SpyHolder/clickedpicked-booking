@@ -346,6 +346,20 @@ class PhotoEditController extends Controller
     }
 
     /**
+     * Pindahkan foto yang sebelumnya tersimpan lokal ke Google Drive.
+     */
+    public function syncToDrive(int $editRequest): RedirectResponse
+    {
+        $model = PhotoEditRequest::find($editRequest);
+        if (!$model) {
+            return back()->with('error', 'Request tidak ditemukan.');
+        }
+
+        $result = $this->photoEditService->syncLocalPhotosToDrive($model);
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
      * Kembalikan status unggahan foto edit dalam JSON untuk live polling panel admin.
      */
     public function adminStatus(int $editRequest): JsonResponse

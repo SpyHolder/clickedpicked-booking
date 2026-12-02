@@ -16,6 +16,7 @@
     $fotoFramePhotos = $uploadedPhotos->where('kategori_hasil', 'foto_frame');
     $customFramePhotos = $uploadedPhotos->where('kategori_hasil', 'custom_frame');
     $readyPhotosCount = $uploadedPhotos->filter(fn ($p) => !empty($p->drive_file_id))->count();
+    $localPhotosCount = $uploadedPhotos->filter(fn ($p) => str_starts_with((string) ($p->drive_file_id ?? ''), 'local:'))->count();
     $uploadingPhotosCount = $uploadedPhotos->filter(fn ($p) => empty($p->drive_file_id) && str_starts_with((string) ($p->drive_url ?? ''), 'temp:'))->count();
     $failedPhotosCount = $uploadedPhotos->filter(fn ($p) => empty($p->drive_file_id) && str_starts_with((string) ($p->drive_url ?? ''), 'failed:'))->count();
     $hasUploadingPhotos = $uploadingPhotosCount > 0;
@@ -258,6 +259,43 @@
                         </span>
                     </div>
                 </div>
+
+                @if (!($driveConfigured ?? false))
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold">
+                                <i class="fa-solid fa-triangle-exclamation mr-1.5 text-amber-700" aria-hidden="true"></i>
+                                Google Drive Belum Dihubungkan (OAuth 2.0)
+                            </p>
+                            <p class="mt-0.5 text-[11px] leading-relaxed text-amber-900">
+                                Foto yang diunggah saat ini hanya tersimpan di penyimpanan lokal server dan tautan pelanggan akan mengarah ke halaman cek status (<code>/edit-foto/status/...</code>), bukan ke Google Drive.
+                            </p>
+                        </div>
+                        <a href="{{ route('admin.settings.edit') }}#google-drive-integration"
+                            class="shrink-0 rounded-md bg-[#7b2631] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#9c2e3c]">
+                            <i class="fa-brands fa-google-drive mr-1.5" aria-hidden="true"></i> Hubungkan Google Drive
+                        </a>
+                    </div>
+                @elseif ($localPhotosCount > 0)
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold">
+                                <i class="fa-brands fa-google-drive mr-1.5 text-sky-700" aria-hidden="true"></i>
+                                {{ $localPhotosCount }} Foto Masih Tersimpan Lokal di Server
+                            </p>
+                            <p class="mt-0.5 text-[11px] text-sky-900">
+                                Google Drive kini sudah terhubung. Pindahkan foto lokal di request ini ke folder Google Drive pelanggan agar tautan WhatsApp langsung mengarah ke Drive.
+                            </p>
+                        </div>
+                        <form method="POST" action="{{ route('admin.edit-foto.sync-drive', $editRequest->id_request) }}">
+                            @csrf
+                            <button type="submit"
+                                class="shrink-0 rounded-md bg-[#172033] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#7b2631] cursor-pointer">
+                                <i class="fa-solid fa-cloud-arrow-up mr-1.5" aria-hidden="true"></i> Kirim {{ $localPhotosCount }} Foto ke Google Drive
+                            </button>
+                        </form>
+                    </div>
+                @endif
 
                 @if (!empty($editRequest->drive_folder_url))
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs">
