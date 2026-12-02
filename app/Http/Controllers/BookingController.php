@@ -6,11 +6,14 @@ use App\Contracts\DriveStorage;
 use App\Enums\BookingStatus;
 use App\Http\Requests\BookingStep1Request;
 use App\Http\Requests\BookingStep2Request;
+use App\Models\Booking;
 use App\Services\BookingService;
 use App\Services\RoomService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class BookingController extends Controller
@@ -29,6 +32,7 @@ class BookingController extends Controller
     {
         return view('booking.wizard', [
             'rooms' => $this->roomService->getBookableRooms(),
+            'pendingUnpaidBooking' => $this->resolveSessionUnpaidBooking(),
         ]);
     }
 
@@ -45,6 +49,7 @@ class BookingController extends Controller
                 'no_hp_pelanggan' => $validated['no_hp_pelanggan'],
                 'email_pelanggan' => $validated['email_pelanggan'] ?? null,
                 'id_room' => (int) $validated['id_room'],
+                'submission_token' => (string) Str::uuid(),
             ],
         ]);
 
@@ -52,15 +57,26 @@ class BookingController extends Controller
     }
 
     /**
-     * Langkah 2: pilih slot waktu & jumlah peserta. Jika tidak ada draft, kembali ke langkah 1.
+     * Langkah 2: pilih slot waktu & jumlah peserta.
+     * Jika baru selesai mengunci jadwal (unpaid booking aktif), arahkan langsung ke langkah pembayaran.
      */
     public function showStep2(): View|RedirectResponse
     {
         $draft = session('booking_draft');
 
         if (!$draft || empty($draft['id_room'])) {
+            if ($unpaid = $this->resolveSessionUnpaidBooking()) {
+                return redirect()->route('booking.payment', $unpaid->kode_booking)
+                    ->with('info', 'Jadwal Anda sudah dikunci. Silakan unggah bukti pembayaran.');
+            }
+
             return redirect()->route('booking.wizard')
-                ->with('error', 'Silakan mulai dari langkah pertama');
+                ->with('error', 'Silakan lengkapi data diri dan pilih studio terlebih dahulu.');
+        }
+
+        if (empty($draft['submission_token'])) {
+            $draft['submission_token'] = (string) Str::uuid();
+            session(['booking_draft' => $draft]);
         }
 
         $room = $this->roomService->getActiveRoomById((int) $draft['id_room']);
@@ -94,18 +110,43 @@ class BookingController extends Controller
     }
 
     /**
-     * Proses langkah 2: kunci slot dan buat booking (PRD 7.1.3).
+     * Proses langkah 2: kunci slot dan buat booking secara idempoten (tahan double-submit).
      */
     public function processStep2(BookingStep2Request $request): RedirectResponse
     {
         $draft = session('booking_draft');
+        $token = trim((string) ($request->input('draft_token') ?: ($draft['submission_token'] ?? '')));
 
-        if (!$draft) {
-            return redirect()->route('booking.wizard')
-                ->with('error', 'Sesi booking habis. Silakan mulai kembali.');
+        if ($token !== '' && ($completedKode = session("booking_completed.{$token}"))) {
+            return redirect()->route('booking.payment', $completedKode);
         }
 
-        $result = $this->bookingService->lockSlotAndCreateBooking($draft, $request->validated());
+        if ($token !== '') {
+            return Cache::lock('booking-step2:' . sha1($token), 10)->block(5, function () use ($request, $token) {
+                if ($completedKode = session("booking_completed.{$token}")) {
+                    return redirect()->route('booking.payment', $completedKode);
+                }
+
+                return $this->executeStep2Lock(session('booking_draft'), $request->validated(), $token);
+            });
+        }
+
+        return $this->executeStep2Lock($draft, $request->validated(), '');
+    }
+
+    private function executeStep2Lock(?array $draft, array $validated, string $token): RedirectResponse
+    {
+        if (!$draft || empty($draft['id_room'])) {
+            if ($unpaid = $this->resolveSessionUnpaidBooking()) {
+                return redirect()->route('booking.payment', $unpaid->kode_booking)
+                    ->with('info', 'Jadwal Anda sudah dikunci. Silakan unggah bukti pembayaran.');
+            }
+
+            return redirect()->route('booking.wizard')
+                ->with('error', 'Sesi pemesanan telah berakhir. Silakan isi data pemesan kembali.');
+        }
+
+        $result = $this->bookingService->lockSlotAndCreateBooking($draft, $validated);
 
         if (!$result['success']) {
             return redirect()->route('booking.step2')
@@ -113,10 +154,36 @@ class BookingController extends Controller
                 ->withInput();
         }
 
+        $kode = $result['booking']->kode_booking;
+        if ($token !== '') {
+            session(["booking_completed.{$token}" => $kode]);
+        }
+        session(['last_unpaid_booking_kode' => $kode]);
+
         // Hapus draft session (PRD 7.1.3)
         session()->forget('booking_draft');
 
-        return redirect()->route('booking.payment', $result['booking']->kode_booking);
+        return redirect()->route('booking.payment', $kode);
+    }
+
+    private function resolveSessionUnpaidBooking(): ?Booking
+    {
+        $kode = trim((string) session('last_unpaid_booking_kode', ''));
+        if ($kode === '') {
+            return null;
+        }
+
+        $booking = Booking::where('kode_booking', $kode)
+            ->where('status_booking', BookingStatus::PENDING->value)
+            ->whereDoesntHave('payments')
+            ->first();
+
+        if (!$booking) {
+            session()->forget('last_unpaid_booking_kode');
+            return null;
+        }
+
+        return $booking;
     }
 
     /**

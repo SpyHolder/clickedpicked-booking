@@ -136,4 +136,52 @@ class SecurityAndBookingValidationTest extends TestCase
             'password' => 'salah-password',
         ])->assertStatus(429);
     }
+
+    public function test_double_submitting_step2_is_idempotent_and_never_redirects_back_to_step1(): void
+    {
+        $this->post(route('booking.step1'), [
+            'nama_pelanggan' => 'Chris Test',
+            'no_hp_pelanggan' => '081378835553',
+            'email_pelanggan' => 'chris@gmail.com',
+            'id_room' => $this->studio->id_room,
+        ])->assertRedirect(route('booking.step2'));
+
+        $token = session('booking_draft.submission_token');
+        $this->assertNotEmpty($token);
+
+        $targetDate = now()->addDays(2)->toDateString();
+
+        // Request ke-1: membuat booking & mengarah ke pembayaran
+        $res1 = $this->post(route('booking.step2.process'), [
+            'draft_token' => $token,
+            'tanggal_sesi' => $targetDate,
+            'jam_mulai' => '10:00',
+            'jumlah_orang' => 3,
+        ]);
+
+        $booking = \App\Models\Booking::where('nama_pelanggan', 'Chris Test')->firstOrFail();
+        $res1->assertRedirect(route('booking.payment', $booking->kode_booking));
+
+        // Request ke-2 (double-click / ulangi POST dengan token yang sama):
+        // Tidak membuat booking ganda dan TIDAK me-redirect balik ke data diri (/booking)
+        $res2 = $this->post(route('booking.step2.process'), [
+            'draft_token' => $token,
+            'tanggal_sesi' => $targetDate,
+            'jam_mulai' => '10:00',
+            'jumlah_orang' => 3,
+        ]);
+
+        $res2->assertRedirect(route('booking.payment', $booking->kode_booking));
+        $this->assertSame(1, \App\Models\Booking::where('nama_pelanggan', 'Chris Test')->count());
+
+        // Mengakses /booking/step-2 lagi juga otomatis mengarah ke pembayaran yang sudah terkunci
+        $this->get(route('booking.step2'))
+            ->assertRedirect(route('booking.payment', $booking->kode_booking));
+
+        // Jika kembali ke /booking, tersedia tautan langsung lanjutkan pembayaran
+        $this->get(route('booking.wizard'))
+            ->assertOk()
+            ->assertSee($booking->kode_booking)
+            ->assertSee('Lanjutkan Pembayaran');
+    }
 }

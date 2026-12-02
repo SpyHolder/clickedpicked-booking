@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SettingRequest;
 use App\Models\Setting;
 use App\Services\GoogleDriveStorage;
+use App\Services\WhatsappNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -16,43 +17,14 @@ class AdminSettingController extends Controller
     public function __construct(
         private readonly GoogleDriveStorage $driveStorage,
     ) {}
-    /**
-     * Daftar template WhatsApp beserta nilai bawaan dan placeholder yang didukung.
-     */
-    private const WA_TEMPLATE_DEFINITIONS = [
-        'wa_template_booking_pending' => [
-            'label' => 'Booking Menunggu Verifikasi Pembayaran',
-            'default' => 'Halo {nama}, booking Anda ({kode_booking}) sebesar Rp {total_harga} sedang menunggu verifikasi pembayaran.',
-            'deskripsi' => 'Template WA saat bukti bayar diupload',
-            'placeholders' => ['{nama}', '{kode_booking}', '{total_harga}'],
-        ],
-        'wa_template_booking_confirmed' => [
-            'label' => 'Booking Dikonfirmasi',
-            'default' => 'Halo {nama}, pembayaran booking Anda ({kode_booking}) telah dikonfirmasi. Selamat menikmati sesi foto!',
-            'deskripsi' => 'Template WA saat booking dikonfirmasi',
-            'placeholders' => ['{nama}', '{kode_booking}'],
-        ],
-        'wa_template_booking_rejected' => [
-            'label' => 'Bukti Pembayaran Ditolak',
-            'default' => 'Halo {nama}, bukti pembayaran booking Anda ({kode_booking}) ditolak. Silakan upload ulang bukti pembayaran.',
-            'deskripsi' => 'Template WA saat bukti bayar ditolak',
-            'placeholders' => ['{nama}', '{kode_booking}'],
-        ],
-        'wa_template_edit_delivery' => [
-            'label' => 'Pengiriman Hasil Edit Foto & Frame',
-            'default' => 'Halo {nama}, hasil edit foto & frame Anda ({kode_request}) sudah selesai. Silakan cek & unduh di: {link_drive}',
-            'deskripsi' => 'Template WA saat pengiriman hasil edit foto',
-            'placeholders' => ['{nama}', '{kode_request}', '{link_drive}'],
-        ],
-    ];
 
     /**
-     * Tampilkan halaman pengaturan QRIS dan template pesan WhatsApp.
+     * Tampilkan halaman pengaturan QRIS, Google Drive, & template pesan WhatsApp.
      */
     public function edit(): View
     {
         $templates = [];
-        foreach (self::WA_TEMPLATE_DEFINITIONS as $key => $meta) {
+        foreach (WhatsappNotificationService::TEMPLATE_DEFINITIONS as $key => $meta) {
             $templates[$key] = [
                 'label' => $meta['label'],
                 'value' => (string) Setting::getValue($key, $meta['default']),
@@ -224,7 +196,7 @@ class AdminSettingController extends Controller
             Setting::setValue('qris_image', '', 'image', 'Path gambar QRIS untuk pembayaran');
         }
 
-        foreach (self::WA_TEMPLATE_DEFINITIONS as $key => $meta) {
+        foreach (WhatsappNotificationService::TEMPLATE_DEFINITIONS as $key => $meta) {
             Setting::setValue($key, trim($validated[$key]), 'text', $meta['deskripsi']);
         }
 

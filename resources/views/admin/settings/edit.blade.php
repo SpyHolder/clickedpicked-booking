@@ -164,7 +164,7 @@
                 <div class="flex flex-col items-center rounded-lg border border-slate-200 bg-[#fbf8f2] p-5 text-center">
                     <div class="flex h-56 w-56 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white p-3">
                         <img id="qris-preview-img"
-                            src="{{ $qrisUrl ?? '' }}"
+                            @if ($qrisUrl) src="{{ $qrisUrl }}" @endif
                             alt="QRIS Clicked Picked Studios"
                             class="{{ $qrisUrl ? '' : 'hidden' }} h-full w-full object-contain">
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\PaymentProofRequest;
 use App\Services\BookingService;
 use App\Services\PaymentService;
+use App\Services\WhatsappNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -30,6 +31,8 @@ class PaymentController extends Controller
 
         $path = $request->file('bukti_pembayaran')->store('payment-proofs', 'private');
         $this->paymentService->createPaymentForBooking($booking, $path);
+        session()->forget('last_unpaid_booking_kode');
+        app(WhatsappNotificationService::class)->sendBookingPending($booking);
 
         return redirect()->route('booking.done', $kode)
             ->with('success', 'Bukti pembayaran berhasil diupload. Silakan tunggu verifikasi admin.');
@@ -48,6 +51,7 @@ class PaymentController extends Controller
 
         $path = $request->file('bukti_pembayaran')->store('payment-proofs', 'private');
         $this->paymentService->reuploadProof($booking, $path);
+        app(WhatsappNotificationService::class)->sendBookingPending($booking);
 
         return back()->with('success', 'Bukti pembayaran baru berhasil diupload. Silakan tunggu verifikasi admin.');
     }

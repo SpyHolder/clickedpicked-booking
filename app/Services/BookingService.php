@@ -76,8 +76,10 @@ class BookingService
             $jamSelesai = $startCarbon->copy()->addMinutes($room->sessionDurationMenit())->format('H:i');
             $jamBlokSelesai = $startCarbon->copy()->addMinutes($room->blockingDurationMenit())->format('H:i');
 
-            if ($jamMulai < '08:00' || $jamBlokSelesai > '21:00') {
-                return ['success' => false, 'message' => 'Jam sesi harus berada dalam jam operasional studio (08:00 - 21:00).', 'booking' => null];
+            [$slotStartBound, $slotEndBound] = $this->resolveSlotBounds($room);
+
+            if ($jamMulai < $slotStartBound || $jamBlokSelesai > $slotEndBound) {
+                return ['success' => false, 'message' => "Jam sesi harus berada dalam jam operasional studio ({$slotStartBound} - {$slotEndBound}).", 'booking' => null];
             }
 
             if ($tanggalSesi === now()->toDateString() && $jamMulai <= now()->format('H:i')) {
@@ -153,17 +155,11 @@ class BookingService
             ->get(['jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
 
         // Generate slot sesuai jam slot cabang (bawaan 08:00 - 21:00) dan interval jeda booking
-        $branch = $room->branchModel();
-        $slotStartStr = preg_match('/^\d{2}:\d{2}$/', (string) $branch?->jam_slot_mulai) ? $branch->jam_slot_mulai : '08:00';
-        $slotEndStr = preg_match('/^\d{2}:\d{2}$/', (string) $branch?->jam_slot_selesai) ? $branch->jam_slot_selesai : '21:00';
+        [$slotStartStr, $slotEndStr] = $this->resolveSlotBounds($room);
 
         $slots = [];
         $start = Carbon::createFromFormat('H:i', $slotStartStr);
         $end = Carbon::createFromFormat('H:i', $slotEndStr);
-        if ($end->lte($start)) {
-            $start = Carbon::createFromFormat('H:i', '08:00');
-            $end = Carbon::createFromFormat('H:i', '21:00');
-        }
         $nowTime = now()->format('H:i');
 
         while ($start->copy()->addMinutes($blockingDuration)->lte($end)) {
@@ -185,6 +181,26 @@ class BookingService
         }
 
         return $slots;
+    }
+
+    /**
+     * Kembalikan batas awal dan akhir slot jadwal cabang dalam format [HH:MM, HH:MM].
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function resolveSlotBounds(Room $room): array
+    {
+        $branch = $room->branchModel();
+        $slotStartStr = preg_match('/^\d{2}:\d{2}$/', (string) $branch?->jam_slot_mulai) ? $branch->jam_slot_mulai : '08:00';
+        $slotEndStr = preg_match('/^\d{2}:\d{2}$/', (string) $branch?->jam_slot_selesai) ? $branch->jam_slot_selesai : '21:00';
+
+        $start = Carbon::createFromFormat('H:i', $slotStartStr);
+        $end = Carbon::createFromFormat('H:i', $slotEndStr);
+        if ($end->lte($start)) {
+            return ['08:00', '21:00'];
+        }
+
+        return [$slotStartStr, $slotEndStr];
     }
 
     /**

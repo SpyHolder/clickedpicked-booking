@@ -16,11 +16,17 @@ class PaymentService
 {
     public function __construct(
         private ?DriveStorage $driveStorage = null,
+        private ?WhatsappNotificationService $waNotifier = null,
     ) {}
 
     private function drive(): DriveStorage
     {
         return $this->driveStorage ??= app(DriveStorage::class);
+    }
+
+    private function wa(): WhatsappNotificationService
+    {
+        return $this->waNotifier ??= app(WhatsappNotificationService::class);
     }
 
     /**
@@ -80,6 +86,7 @@ class PaymentService
 
         if (!empty($result['success']) && !empty($result['booking'])) {
             $this->ensureRawFolderSafely($result['booking']);
+            $this->wa()->sendBookingConfirmed($result['booking']);
         }
 
         unset($result['booking']);
@@ -123,6 +130,10 @@ class PaymentService
             'status_pembayaran' => PaymentStatus::FAILED->value,
             'verified_by' => $adminId,
         ]);
+
+        if ($payment->booking) {
+            $this->wa()->sendBookingRejected($payment->booking);
+        }
 
         return ['success' => true, 'message' => 'Pembayaran ditolak', 'payment' => $payment];
     }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\DriveStorage;
+use App\Contracts\WhatsappGateway;
 use App\Enums\BookingStatus;
 use App\Enums\DeliveryStatus;
 use App\Enums\EditStatus;
@@ -22,8 +23,12 @@ use App\Utils\PhoneNormalizer;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Queue\QueueManager;
+use Illuminate\Queue\WorkerOptions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -31,11 +36,17 @@ class PhotoEditService
 {
     public function __construct(
         private ?DriveStorage $driveStorage = null,
+        private ?WhatsappGateway $whatsappGateway = null,
     ) {}
 
     private function drive(): DriveStorage
     {
         return $this->driveStorage ??= app(DriveStorage::class);
+    }
+
+    private function whatsapp(): WhatsappGateway
+    {
+        return $this->whatsappGateway ??= app(WhatsappGateway::class);
     }
     /**
      * Generate kode request: ED-XXXXXXXX (8 karakter dari base-32).
@@ -588,6 +599,125 @@ class PhotoEditService
     }
 
     /**
+     * Fallback otomatis untuk antrean database saat worker background (`queue:work`) tidak aktif.
+     * Memberi jeda $graceSeconds agar worker aktif tetap diprioritaskan lebih dulu.
+     */
+    public function processPendingUploadsIfQueueStalled(PhotoEditRequest $editRequest, int $graceSeconds = 4, int $maxUploads = 2): void
+    {
+        if (config('queue.default') !== 'database'
+            || !(Queue::getFacadeRoot() instanceof QueueManager)
+            || !$this->drive()->isConfigured()
+            || !$this->hasUploadingPhotos($editRequest)
+        ) {
+            return;
+        }
+
+        Cache::lock('drive-stalled-queue-fallback', 30)->get(function () use ($editRequest, $graceSeconds, $maxUploads) {
+            if (DB::table('jobs')->whereNotNull('reserved_at')->exists()) {
+                return;
+            }
+
+            $jobsRan = $this->runStalledDatabaseQueueJobs($editRequest, $graceSeconds, $maxUploads);
+
+            if ($jobsRan === 0 && $this->hasUploadingPhotos($editRequest)) {
+                $this->processOrphanedTempPhotos($editRequest, max($graceSeconds, 10), $maxUploads);
+            }
+        });
+    }
+
+    private function hasUploadingPhotos(PhotoEditRequest $editRequest): bool
+    {
+        return $editRequest->editedPhotos()
+            ->where(fn ($q) => $q->whereNull('drive_file_id')->orWhere('drive_file_id', ''))
+            ->where('drive_url', 'like', 'temp:%')
+            ->exists();
+    }
+
+    private function runStalledDatabaseQueueJobs(PhotoEditRequest $editRequest, int $graceSeconds, int $maxUploads): int
+    {
+        $worker = app('queue.worker');
+        $options = new WorkerOptions(
+            name: 'web-fallback',
+            backoff: 10,
+            memory: 256,
+            timeout: 60,
+            sleep: 0,
+            maxTries: 3,
+        );
+
+        $startedAt = microtime(true);
+        $jobsRan = 0;
+        $uploadsHandled = 0;
+
+        for ($i = 0; $i < 15; $i++) {
+            if (!$this->hasUploadingPhotos($editRequest)
+                || $uploadsHandled >= $maxUploads
+                || (microtime(true) - $startedAt) >= 10.0
+                || DB::table('jobs')->whereNotNull('reserved_at')->exists()
+            ) {
+                break;
+            }
+
+            $hasReadyStalledJob = DB::table('jobs')
+                ->where('queue', 'default')
+                ->whereNull('reserved_at')
+                ->where('available_at', '<=', now()->timestamp - $graceSeconds)
+                ->exists();
+
+            if (!$hasReadyStalledJob) {
+                break;
+            }
+
+            $beforePending = EditedPhoto::whereNull('drive_file_id')
+                ->where('drive_url', 'like', 'temp:%')
+                ->count();
+
+            $worker->runNextJob('database', 'default', $options);
+            $jobsRan++;
+
+            $afterPending = EditedPhoto::whereNull('drive_file_id')
+                ->where('drive_url', 'like', 'temp:%')
+                ->count();
+
+            if ($afterPending < $beforePending) {
+                $uploadsHandled++;
+            }
+        }
+
+        return $jobsRan;
+    }
+
+    private function processOrphanedTempPhotos(PhotoEditRequest $editRequest, int $orphanAgeSeconds, int $maxUploads): void
+    {
+        if (DB::table('jobs')->where('payload', 'like', '%UploadToDriveJob%')->exists()) {
+            return;
+        }
+
+        $orphans = $editRequest->editedPhotos()
+            ->where(fn ($q) => $q->whereNull('drive_file_id')->orWhere('drive_file_id', ''))
+            ->where('drive_url', 'like', 'temp:%')
+            ->where('updated_at', '<=', now()->subSeconds($orphanAgeSeconds))
+            ->orderBy('id_photo')
+            ->limit($maxUploads)
+            ->get();
+
+        foreach ($orphans as $photo) {
+            $localPath = substr((string) $photo->drive_url, 5);
+            if ($localPath === '' || !Storage::disk('private')->exists($localPath)) {
+                $photo->update(['drive_url' => 'failed:' . $localPath]);
+                continue;
+            }
+
+            $job = new UploadToDriveJob($photo->id_photo, $localPath);
+            try {
+                $job->handle($this->drive());
+            } catch (\Throwable $e) {
+                $job->failed($e);
+            }
+        }
+    }
+
+    /**
      * Hapus satu file hasil edit yang sudah diunggah.
      */
     public function deleteEditedPhoto(PhotoEditRequest $editRequest, int $photoId): array
@@ -663,15 +793,51 @@ class PhotoEditService
         }
 
         $oldStatus = $editRequest->status_edit;
+        $cleanMessage = trim($pesan);
+        $waDirectUrl = 'https://wa.me/' . preg_replace('/[^0-9]/', '', $editRequest->nomor_wa) . '?text=' . rawurlencode($cleanMessage);
 
-        DB::transaction(function () use ($editRequest, $adminId, $pesan, $oldStatus) {
+        $waGateway = $this->whatsapp();
+        $usedWaha = $waGateway->isConfigured();
+        $externalId = null;
+        $responseBody = null;
+
+        if ($usedWaha) {
+            $sendResult = $waGateway->sendText($editRequest->nomor_wa, $cleanMessage);
+
+            if (! $sendResult['success']) {
+                PhotoDelivery::create([
+                    'id_request' => $editRequest->id_request,
+                    'id_admin' => $adminId,
+                    'metode' => 'waha',
+                    'recipient_phone' => $editRequest->nomor_wa,
+                    'pesan' => $cleanMessage,
+                    'status_pengiriman' => DeliveryStatus::FAILED->value,
+                    'error_message' => $sendResult['error'] ?? 'Gagal mengirim melalui WAHA.',
+                    'response_api' => $sendResult['response_body'] ?? null,
+                ]);
+
+                return [
+                    'success' => false,
+                    'sent_via' => 'failed',
+                    'message' => 'WAHA gagal mengirim pesan: ' . ($sendResult['error'] ?? 'Server tidak merespons') . '. Gunakan tombol WhatsApp manual di atas.',
+                    'wa_url' => $waDirectUrl,
+                ];
+            }
+
+            $externalId = $sendResult['external_message_id'] ?? null;
+            $responseBody = $sendResult['response_body'] ?? null;
+        }
+
+        DB::transaction(function () use ($editRequest, $adminId, $cleanMessage, $oldStatus, $usedWaha, $externalId, $responseBody) {
             PhotoDelivery::create([
                 'id_request' => $editRequest->id_request,
                 'id_admin' => $adminId,
-                'metode' => 'wa',
+                'metode' => $usedWaha ? 'waha' : 'wa',
                 'recipient_phone' => $editRequest->nomor_wa,
-                'pesan' => trim($pesan),
+                'pesan' => $cleanMessage,
                 'status_pengiriman' => DeliveryStatus::SENT->value,
+                'external_message_id' => $externalId,
+                'response_api' => $responseBody,
                 'sent_at' => now(),
             ]);
 
@@ -690,12 +856,13 @@ class PhotoEditService
             }
         });
 
-        $waDirectUrl = 'https://wa.me/' . preg_replace('/[^0-9]/', '', $editRequest->nomor_wa) . '?text=' . rawurlencode(trim($pesan));
-
         return [
             'success' => true,
-            'message' => 'Pengiriman WhatsApp berhasil dicatat dan status diperbarui menjadi Terkirim.',
-            'wa_url' => $waDirectUrl,
+            'sent_via' => $usedWaha ? 'waha' : 'manual',
+            'message' => $usedWaha
+                ? 'Pesan WhatsApp berhasil dikirim via WAHA dan status diperbarui menjadi Terkirim.'
+                : 'Pengiriman WhatsApp berhasil dicatat dan status diperbarui menjadi Terkirim.',
+            'wa_url' => $usedWaha ? null : $waDirectUrl,
         ];
     }
 
@@ -827,7 +994,7 @@ class PhotoEditService
      */
     public function claimRequest(int $requestId, int $adminId): array
     {
-        return DB::transaction(function () use ($requestId, $adminId) {
+        $result = DB::transaction(function () use ($requestId, $adminId) {
             $affected = PhotoEditRequest::where('id_request', $requestId)
                 ->where('status_edit', EditStatus::PENDING->value)
                 ->update([
@@ -856,6 +1023,36 @@ class PhotoEditService
                 'message' => 'Request berhasil diambil dan sedang diproses.',
             ];
         });
+
+        if (!empty($result['success'])) {
+            $claimed = PhotoEditRequest::find($requestId);
+            if ($claimed) {
+                $this->ensureEditedFolderSafely($claimed);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Buat subfolder hasil edit di Google Drive secara aman tanpa membatalkan klaim jika Drive bermasalah sementara.
+     */
+    private function ensureEditedFolderSafely(PhotoEditRequest $editRequest): void
+    {
+        $folderId = (string) ($editRequest->drive_folder_id ?? '');
+        if (($folderId !== '' && !str_starts_with($folderId, 'local-folder:')) || !$this->drive()->isConfigured()) {
+            return;
+        }
+
+        try {
+            $this->drive()->ensureRequestFolder($editRequest);
+        } catch (\Throwable $e) {
+            Log::warning('Gagal membuat subfolder Google Drive saat klaim request edit foto.', [
+                'id_request' => $editRequest->id_request,
+                'kode_request' => $editRequest->kode_request,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

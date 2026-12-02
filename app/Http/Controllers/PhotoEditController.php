@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Contracts\DriveStorage;
+use App\Contracts\WhatsappGateway;
 use App\Enums\RoomStatus;
 use App\Http\Requests\AdminEditFotoRequest;
 use App\Http\Requests\PublicEditFotoRequest;
@@ -12,8 +13,8 @@ use App\Models\EditRequestItem;
 use App\Models\Frame;
 use App\Models\PhotoEditRequest;
 use App\Models\Room;
-use App\Models\Setting;
 use App\Services\PhotoEditService;
+use App\Services\WhatsappNotificationService;
 use App\Utils\PhoneNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -353,23 +354,18 @@ class PhotoEditController extends Controller
             abort(404, 'Request edit foto tidak ditemukan');
         }
 
-        $waTemplate = Setting::getValue(
-            'wa_template_edit_delivery',
-            'Halo {nama}, hasil edit foto & frame Anda ({kode_request}) sudah selesai. Silakan cek & unduh di: {link_drive}'
-        );
-
         $downloadLink = $model->drive_folder_url ?: route('edit-foto.status', $model->kode_request);
-
-        $defaultWaMessage = str_replace(
-            ['{nama}', '{kode_request}', '{link_drive}'],
-            [$model->nama_pelanggan, $model->kode_request, $downloadLink],
-            (string) $waTemplate
-        );
+        $defaultWaMessage = app(WhatsappNotificationService::class)->renderTemplate('wa_template_edit_delivery', [
+            '{nama}' => $model->nama_pelanggan,
+            '{kode_request}' => $model->kode_request,
+            '{link_drive}' => $downloadLink,
+        ]);
 
         return view('admin.edit-foto.show', [
             'editRequest' => $model,
             'defaultWaMessage' => $defaultWaMessage,
             'driveConfigured' => app(DriveStorage::class)->isConfigured(),
+            'wahaConfigured' => app(WhatsappGateway::class)->isConfigured(),
         ]);
     }
 
@@ -516,10 +512,13 @@ class PhotoEditController extends Controller
      */
     public function adminStatus(int $editRequest): JsonResponse
     {
-        $model = PhotoEditRequest::with('editedPhotos')->find($editRequest);
+        $model = PhotoEditRequest::find($editRequest);
         if (!$model) {
             return response()->json(['error' => 'Request tidak ditemukan.'], 404);
         }
+
+        $this->photoEditService->processPendingUploadsIfQueueStalled($model);
+        $model->refresh()->load('editedPhotos');
 
         $photos = $model->editedPhotos->map(function ($photo) {
             $fileId = (string) ($photo->drive_file_id ?? '');

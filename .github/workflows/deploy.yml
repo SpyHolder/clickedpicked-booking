@@ -1,0 +1,141 @@
+name: Test & Deploy via SSH
+
+on:
+  push:
+    branches:
+      - master
+      - main
+      - feat/frontend-brand-revamp
+  workflow_dispatch:
+
+concurrency:
+  group: ci-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Build & PHPUnit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, pdo_mysql, gd, zip, curl
+          coverage: none
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Install NPM dependencies & build Vite assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare environment & run PHPUnit
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan view:cache
+          php artisan view:clear
+          php vendor/phpunit/phpunit/phpunit
+
+  deploy:
+    name: Deploy to VPS via SSH
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate required SSH secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          for key in SSH_HOST SSH_USER SSH_PRIVATE_KEY DEPLOY_PATH; do
+            if [ -z "${!key}" ]; then
+              echo "::error::GitHub Secret $key belum diisi di Settings -> Secrets and variables -> Actions."
+              exit 1
+            fi
+          done
+
+      - name: Setup SSH private key & known_hosts
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy latest commit over SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" \
+            bash -se -- "${TARGET_BRANCH}" "${DEPLOY_PATH}" <<'EOF'
+          set -euo pipefail
+          TARGET_BRANCH="$1"
+          DEPLOY_PATH="$2"
+
+          if [ ! -d "$DEPLOY_PATH/.git" ]; then
+            echo "Direktori git tidak ditemukan di $DEPLOY_PATH"
+            exit 1
+          fi
+
+          cd "$DEPLOY_PATH"
+
+          git fetch origin "$TARGET_BRANCH"
+          git checkout -f "$TARGET_BRANCH"
+          git reset --hard "origin/$TARGET_BRANCH"
+
+          if [ -f "compose.yaml" ] && command -v docker >/dev/null 2>&1 && docker compose ps -a -q 2>/dev/null | grep -q .; then
+            echo "Deploying with Docker Compose..."
+            docker compose up -d --build --wait
+            docker compose exec -T app php artisan migrate --force
+            docker compose exec -T app php artisan optimize:clear
+            docker compose exec -T app php artisan config:cache
+            docker compose exec -T app php artisan route:cache
+            docker compose exec -T app php artisan view:cache
+            docker compose exec -T app php artisan queue:restart || true
+          else
+            echo "Deploying directly on host PHP/Nginx..."
+            composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+            if command -v npm >/dev/null 2>&1; then
+              npm ci
+              npm run build
+            fi
+            php artisan migrate --force
+            php artisan storage:link || true
+            php artisan optimize:clear
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+            php artisan queue:restart || true
+          fi
+
+          echo "Deploy selesai ke branch $TARGET_BRANCH."
+          EOF
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy ~/.ssh/known_hosts

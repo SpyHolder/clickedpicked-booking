@@ -56,15 +56,21 @@
         </a>
     </div>
 
-    {{-- Notifikasi Sukses Kirim WA + Tombol Buka WhatsApp Langsung --}}
+    {{-- Notifikasi Kirim WhatsApp Manual / Fallback --}}
     @if (session('wa_redirect_url'))
-        <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-emerald-300 bg-emerald-50 p-4">
+        @php
+            $isWaFallback = session()->has('error');
+        @endphp
+        <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4 {{ $isWaFallback ? 'border-amber-300 bg-amber-50' : 'border-emerald-300 bg-emerald-50' }}">
             <div>
-                <p class="text-sm font-bold text-emerald-950"><i class="fa-solid fa-check mr-1.5 text-emerald-700"></i> Pengiriman tercatat! Klik tombol di samping untuk membuka WhatsApp pelanggan dengan pesan & link siap kirim.</p>
-                <p class="text-xs text-emerald-800">Pesan otomatis sudah terisi dengan nama pelanggan dan tautan hasil edit.</p>
+                <p class="text-sm font-bold {{ $isWaFallback ? 'text-amber-950' : 'text-emerald-950' }}">
+                    <i class="fa-solid {{ $isWaFallback ? 'fa-triangle-exclamation text-amber-700' : 'fa-check text-emerald-700' }} mr-1.5"></i>
+                    {{ $isWaFallback ? 'Kirim manual via WhatsApp:' : 'Pengiriman tercatat! Klik tombol di samping untuk membuka WhatsApp pelanggan.' }}
+                </p>
+                <p class="text-xs {{ $isWaFallback ? 'text-amber-800' : 'text-emerald-800' }}">Pesan otomatis sudah terisi dengan nama pelanggan dan tautan hasil edit.</p>
             </div>
             <a href="{{ session('wa_redirect_url') }}" target="_blank" rel="noopener"
-                class="rounded-md bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">
+                class="rounded-md px-4 py-2.5 text-xs font-bold text-white {{ $isWaFallback ? 'bg-amber-700 hover:bg-amber-800' : 'bg-emerald-700 hover:bg-emerald-800' }}">
                 Buka WhatsApp Pelanggan <i class="fa-brands fa-whatsapp ml-1"></i>
             </a>
         </div>
@@ -359,16 +365,22 @@
                 @endif
 
                 @if ($hasUploadingPhotos)
-                    <div id="drive-uploading-banner" class="mt-4 flex items-center justify-between gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+                    <div id="drive-uploading-banner" class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
                         <div class="flex items-center gap-2.5">
                             <i class="fa-solid fa-spinner fa-spin text-sky-700" aria-hidden="true"></i>
                             <div>
-                                <p class="font-bold">{{ $uploadingPhotosCount }} foto sedang diunggah ke Google Drive di latar belakang...</p>
+                                <p class="font-bold">
+                                    <span id="drive-uploading-count">{{ $uploadingPhotosCount }}</span> foto sedang diunggah ke Google Drive...
+                                </p>
                                 <p id="drive-poll-timeout-hint" class="hidden text-[11px] text-amber-800">
-                                    Proses memakan waktu lebih lama dari biasanya. Pastikan <code>php artisan queue:work</code> aktif, lalu muat ulang halaman.
+                                    Unggahan memakan waktu lebih lama dari biasanya. Klik muat ulang untuk melanjutkan pengecekan status.
                                 </p>
                             </div>
                         </div>
+                        <button type="button" id="drive-poll-reload-btn" onclick="window.location.reload()"
+                            class="hidden rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer">
+                            <i class="fa-solid fa-rotate-right mr-1" aria-hidden="true"></i> Muat Ulang
+                        </button>
                     </div>
                 @endif
 
@@ -618,14 +630,29 @@
                         <form method="POST" action="{{ route('admin.edit-foto.send-wa', $editRequest->id_request) }}"
                             class="space-y-3 rounded-md border border-teal-200 bg-teal-50/60 p-3.5">
                             @csrf
-                            <p class="text-xs font-bold text-teal-950">Kirim Hasil Edit ke WhatsApp Pelanggan</p>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-xs font-bold text-teal-950">Kirim Hasil Edit ke WhatsApp Pelanggan</p>
+                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ ($wahaConfigured ?? false) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700' }}">
+                                    {{ ($wahaConfigured ?? false) ? 'Otomatis WAHA' : 'Manual wa.me' }}
+                                </span>
+                            </div>
                             <div>
                                 <label class="field-label text-xs">Pesan WhatsApp *</label>
                                 <textarea name="pesan" rows="4" class="field-input bg-white text-xs" required>{{ old('pesan', $defaultWaMessage) }}</textarea>
                             </div>
-                            <button type="submit" class="w-full rounded-md bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">
+                            <button type="submit" class="w-full rounded-md bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-800 cursor-pointer">
                                 {{ $st === 'dikirim' ? 'Kirim Ulang ke WhatsApp' : 'Kirim Hasil via WhatsApp' }}
                             </button>
+                            @if ($editRequest->deliveries->isNotEmpty())
+                                @php $lastDelivery = $editRequest->deliveries->first(); @endphp
+                                <p class="text-[11px] text-teal-900/80">
+                                    Riwayat terakhir: <strong>{{ $lastDelivery->status_pengiriman?->label() }}</strong>
+                                    ({{ strtoupper($lastDelivery->metode) }})
+                                    @if ($lastDelivery->error_message)
+                                        — <span class="text-red-700">{{ $lastDelivery->error_message }}</span>
+                                    @endif
+                                </p>
+                            @endif
                         </form>
                     @endif
 
@@ -749,8 +776,9 @@ document.getElementById('copy-drive-folder-btn')?.addEventListener('click', func
 @if ($hasUploadingPhotos)
 (function () {
     const statusUrl = @json(route('admin.edit-foto.status', $editRequest->id_request));
+    const countEl = document.getElementById('drive-uploading-count');
     let attempts = 0;
-    const maxAttempts = 40;
+    const maxAttempts = 60;
 
     const timer = setInterval(async () => {
         attempts++;
@@ -761,6 +789,10 @@ document.getElementById('copy-drive-folder-btn')?.addEventListener('click', func
             });
             if (!res.ok) return;
             const data = await res.json();
+            if (countEl && Array.isArray(data.photos)) {
+                const remaining = data.photos.filter(p => p.state === 'uploading').length;
+                if (remaining > 0) countEl.textContent = String(remaining);
+            }
             if (!data.has_pending) {
                 clearInterval(timer);
                 window.location.reload();
@@ -773,8 +805,9 @@ document.getElementById('copy-drive-folder-btn')?.addEventListener('click', func
         if (attempts >= maxAttempts) {
             clearInterval(timer);
             document.getElementById('drive-poll-timeout-hint')?.classList.remove('hidden');
+            document.getElementById('drive-poll-reload-btn')?.classList.remove('hidden');
         }
-    }, 3000);
+    }, 2500);
 })();
 @endif
 </script>

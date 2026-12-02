@@ -10,6 +10,8 @@ use App\Http\Controllers\RoomController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PhotoEditController;
+use App\Http\Controllers\WahaWebhookController;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 
 // ==================== PUBLIC ROUTES (Customer) ====================
 
@@ -51,6 +53,11 @@ Route::get('/edit-foto/status/{kode}', [PhotoEditController::class, 'showPublicS
 Route::get('/edit-foto/{room}/raw-photos', [PhotoEditController::class, 'refreshRawPhotos'])->whereNumber('room')->name('edit-foto.raw-photos');
 Route::get('/edit-foto/{room}', [PhotoEditController::class, 'showPublicForm'])->whereNumber('room')->name('edit-foto.form');
 Route::post('/edit-foto/{room}', [PhotoEditController::class, 'storePublicRequest'])->whereNumber('room')->middleware('throttle:edit-foto')->name('edit-foto.store');
+
+// Webhook status WAHA (message.ack)
+Route::post('/webhooks/waha', [WahaWebhookController::class, 'handle'])
+    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->name('webhooks.waha');
 
 // ==================== ADMIN AUTH ====================
 
