@@ -1,0 +1,163 @@
+services:
+  web:
+    build:
+      context: .
+      target: web
+    image: clicked-picked-web:latest
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - app_storage:/var/www/html/storage:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - studio_net
+
+  app:
+    build:
+      context: .
+      target: app
+    image: clicked-picked-app:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env.docker
+        required: false
+    environment:
+      APP_NAME: "${APP_NAME:-Clicked Picked Studios}"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_KEY: "${APP_KEY:-}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_URL: "${APP_URL:-http://localhost:8080}"
+      APP_TIMEZONE: "${APP_TIMEZONE:-Asia/Jakarta}"
+      APP_LOCALE: "${APP_LOCALE:-id}"
+      APP_FALLBACK_LOCALE: "${APP_FALLBACK_LOCALE:-id}"
+      APP_FAKER_LOCALE: "${APP_FAKER_LOCALE:-id_ID}"
+      DB_CONNECTION: mysql
+      DB_HOST: "${DB_HOST:-db}"
+      DB_PORT: "${DB_PORT:-3306}"
+      DB_DATABASE: "${DB_DATABASE:-clicked_booking}"
+      DB_USERNAME: "${DB_USERNAME:-clicked_user}"
+      DB_PASSWORD: "${DB_PASSWORD:-clicked_secret_password}"
+      SESSION_DRIVER: "${SESSION_DRIVER:-database}"
+      CACHE_STORE: "${CACHE_STORE:-database}"
+      QUEUE_CONNECTION: "${QUEUE_CONNECTION:-database}"
+      RUN_MIGRATIONS: "${RUN_MIGRATIONS:-true}"
+      AUTO_SEED_EMPTY_DB: "${AUTO_SEED_EMPTY_DB:-true}"
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-*}"
+    volumes:
+      - app_storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - studio_net
+
+  queue:
+    image: clicked-picked-app:latest
+    restart: unless-stopped
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    env_file:
+      - path: .env.docker
+        required: false
+    environment:
+      APP_NAME: "${APP_NAME:-Clicked Picked Studios}"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_KEY: "${APP_KEY:-}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_URL: "${APP_URL:-http://localhost:8080}"
+      APP_TIMEZONE: "${APP_TIMEZONE:-Asia/Jakarta}"
+      APP_LOCALE: "${APP_LOCALE:-id}"
+      DB_CONNECTION: mysql
+      DB_HOST: "${DB_HOST:-db}"
+      DB_PORT: "${DB_PORT:-3306}"
+      DB_DATABASE: "${DB_DATABASE:-clicked_booking}"
+      DB_USERNAME: "${DB_USERNAME:-clicked_user}"
+      DB_PASSWORD: "${DB_PASSWORD:-clicked_secret_password}"
+      SESSION_DRIVER: "${SESSION_DRIVER:-database}"
+      CACHE_STORE: "${CACHE_STORE:-database}"
+      QUEUE_CONNECTION: "${QUEUE_CONNECTION:-database}"
+    volumes:
+      - app_storage:/var/www/html/storage
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - studio_net
+
+  scheduler:
+    image: clicked-picked-app:latest
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    env_file:
+      - path: .env.docker
+        required: false
+    environment:
+      APP_NAME: "${APP_NAME:-Clicked Picked Studios}"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_KEY: "${APP_KEY:-}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_URL: "${APP_URL:-http://localhost:8080}"
+      APP_TIMEZONE: "${APP_TIMEZONE:-Asia/Jakarta}"
+      APP_LOCALE: "${APP_LOCALE:-id}"
+      DB_CONNECTION: mysql
+      DB_HOST: "${DB_HOST:-db}"
+      DB_PORT: "${DB_PORT:-3306}"
+      DB_DATABASE: "${DB_DATABASE:-clicked_booking}"
+      DB_USERNAME: "${DB_USERNAME:-clicked_user}"
+      DB_PASSWORD: "${DB_PASSWORD:-clicked_secret_password}"
+      SESSION_DRIVER: "${SESSION_DRIVER:-database}"
+      CACHE_STORE: "${CACHE_STORE:-database}"
+      QUEUE_CONNECTION: "${QUEUE_CONNECTION:-database}"
+    volumes:
+      - app_storage:/var/www/html/storage
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - studio_net
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: "${DB_DATABASE:-clicked_booking}"
+      MYSQL_USER: "${DB_USERNAME:-clicked_user}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-clicked_secret_password}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-root_secret_password}"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u root"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - studio_net
+
+  phpmyadmin:
+    image: phpmyadmin:5-apache
+    profiles: ["tools"]
+    restart: unless-stopped
+    ports:
+      - "${PMA_PORT:-8081}:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 64M
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - studio_net
+
+volumes:
+  db_data:
+  app_storage:
+
+networks:
+  studio_net:
+    driver: bridge
