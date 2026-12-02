@@ -5,125 +5,110 @@
     {{-- Header Section --}}
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-black tracking-tight text-[#172033]">Kelola Studio & Cabang</h1>
-            <p class="mt-0.5 text-xs text-slate-500">
-                Pemisahan studio berdasarkan cabang <strong>Batu 5</strong> dan <strong>Jalan Merdeka</strong> tanpa perlu mengetik nama cabang dan jenis ruangan secara manual.
-            </p>
+            <h1 class="text-2xl font-black tracking-tight text-[#172033]">Kelola Studio &amp; Cabang</h1>
+            <p class="mt-0.5 text-xs text-slate-500">Daftar ruangan per cabang yang terdaftar di database.</p>
         </div>
-        <a href="{{ route('admin.studio.create') }}"
-            class="rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#7b2631]">
-            <i class="fa-solid fa-plus mr-1.5"></i> Tambah Ruangan Baru
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('admin.branches.index') }}"
+                class="rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-[#172033] transition hover:bg-slate-50">
+                <i class="fa-solid fa-location-dot mr-1.5 text-[#7b2631]"></i> Edit Lokasi &amp; Jam Cabang
+            </a>
+            <a href="{{ route('admin.studio.create') }}"
+                class="rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#7b2631]">
+                <i class="fa-solid fa-plus mr-1.5"></i> Tambah Ruangan Baru
+            </a>
+        </div>
     </div>
 
     {{-- Ringkasan Per Cabang --}}
     <div class="grid gap-4 sm:grid-cols-2">
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172033] text-white">
-                        <i class="fa-solid fa-location-dot"></i>
-                    </span>
-                    <div>
-                        <h2 class="text-sm font-black text-[#172033]">Cabang Batu 5</h2>
-                        <p class="text-xs text-slate-500">Jl. Merdeka, BT 5 Atas</p>
+        @foreach ($branches as $idx => $branch)
+            @php
+                $branchRooms = $roomsByBranch[$branch->kode_cabang] ?? collect();
+                $studioCount = $branchRooms->filter(fn ($r) => !$r->isPhotoBooth())->count();
+                $boothCount = $branchRooms->filter(fn ($r) => $r->isPhotoBooth())->count();
+            @endphp
+            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {{ $idx % 2 === 0 ? 'bg-[#172033]' : 'bg-[#7b2631]' }} text-white">
+                            <i class="fa-solid {{ $branch->bisa_booking ? 'fa-location-dot' : 'fa-store' }}"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h2 class="truncate text-sm font-black text-[#172033]">Cabang {{ $branch->nama_cabang }}</h2>
+                            <p class="truncate text-xs text-slate-500">{{ $branch->alamat }}</p>
+                        </div>
                     </div>
-                </div>
-                <span class="rounded-full bg-[#f3f0e8] px-3 py-1 font-mono text-xs font-black text-[#7b2631]">
-                    {{ $batuLimaRooms->count() }} Ruangan
-                </span>
-            </div>
-            <div class="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-600">
-                <span class="rounded bg-sky-50 px-2 py-0.5 font-bold text-sky-800">
-                    {{ $batuLimaRooms->filter(fn($r) => !$r->isPhotoBooth())->count() }} Photo Studio (Booking Online)
-                </span>
-                <span class="rounded bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
-                    {{ $batuLimaRooms->filter(fn($r) => $r->isPhotoBooth())->count() }} Photo Booth (Walk-In)
-                </span>
-            </div>
-        </div>
-
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7b2631] text-white">
-                        <i class="fa-solid fa-store"></i>
+                    <span class="shrink-0 rounded-full bg-[#f3f0e8] px-3 py-1 font-mono text-xs font-black text-[#7b2631]">
+                        {{ $branchRooms->count() }} Ruangan
                     </span>
-                    <div>
-                        <h2 class="text-sm font-black text-[#172033]">Cabang Jalan Merdeka</h2>
-                        <p class="text-xs text-slate-500">Jl. Merdeka</p>
-                    </div>
                 </div>
-                <span class="rounded-full bg-[#f3f0e8] px-3 py-1 font-mono text-xs font-black text-[#7b2631]">
-                    {{ $merdekaRooms->count() }} Ruangan
-                </span>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <div class="flex flex-wrap gap-2">
+                        @if ($studioCount > 0)
+                            <span class="rounded bg-sky-50 px-2 py-0.5 font-bold text-sky-800">
+                                {{ $studioCount }} Photo Studio (Booking Online)
+                            </span>
+                        @endif
+                        @if ($boothCount > 0)
+                            <span class="rounded bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
+                                {{ $boothCount }} Photo Booth (Walk-In)
+                            </span>
+                        @endif
+                        @if ($studioCount === 0 && $boothCount === 0)
+                            <span class="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-500">Belum ada ruangan</span>
+                        @endif
+                    </div>
+                    <span class="font-mono text-slate-400 tabular-nums">{{ $branch->compactHoursSummary() }}</span>
+                </div>
             </div>
-            <div class="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-600">
-                <span class="rounded bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
-                    {{ $merdekaRooms->count() }} Photo Booth (Semua Khusus Walk-In)
-                </span>
-            </div>
-        </div>
+        @endforeach
     </div>
 
-    {{-- Tab Navigation Batu 5 vs Jalan Merdeka --}}
-    <div class="border-b border-slate-200">
+    {{-- Tab Navigation Dinamis Semua Cabang --}}
+    <div class="border-b border-slate-200 overflow-x-auto">
         <nav class="-mb-px flex space-x-6" aria-label="Tabs Cabang Studio">
-            <button type="button"
-                data-tab-target="tab-batu-lima"
-                class="tab-btn inline-flex items-center gap-2 border-b-2 pb-3.5 text-sm font-black transition {{ $activeTab === 'batu_lima' ? 'border-[#172033] text-[#172033]' : 'border-transparent text-slate-400 hover:border-slate-300 hover:text-slate-700' }}">
-                <i class="fa-solid fa-location-dot"></i>
-                <span>Cabang Batu 5</span>
-                <span class="rounded-full {{ $activeTab === 'batu_lima' ? 'bg-[#172033] text-white' : 'bg-slate-100 text-slate-600' }} px-2 py-0.5 text-xs font-bold">
-                    {{ $batuLimaRooms->count() }}
-                </span>
-            </button>
-
-            <button type="button"
-                data-tab-target="tab-jalan-merdeka"
-                class="tab-btn inline-flex items-center gap-2 border-b-2 pb-3.5 text-sm font-black transition {{ $activeTab === 'jalan_merdeka' ? 'border-[#7b2631] text-[#7b2631]' : 'border-transparent text-slate-400 hover:border-slate-300 hover:text-slate-700' }}">
-                <i class="fa-solid fa-store"></i>
-                <span>Cabang Jalan Merdeka</span>
-                <span class="rounded-full {{ $activeTab === 'jalan_merdeka' ? 'bg-[#7b2631] text-white' : 'bg-slate-100 text-slate-600' }} px-2 py-0.5 text-xs font-bold">
-                    {{ $merdekaRooms->count() }}
-                </span>
-            </button>
+            @foreach ($branches as $idx => $branch)
+                @php
+                    $isCurrent = $activeTab === $branch->kode_cabang;
+                    $branchCount = ($roomsByBranch[$branch->kode_cabang] ?? collect())->count();
+                    $activeColor = $idx % 2 === 0 ? '#172033' : '#7b2631';
+                @endphp
+                <button type="button"
+                    data-tab-target="tab-{{ $branch->kode_cabang }}"
+                    data-cabang-code="{{ $branch->kode_cabang }}"
+                    data-active-color="{{ $activeColor }}"
+                    class="tab-btn whitespace-nowrap inline-flex items-center gap-2 border-b-2 pb-3.5 text-sm font-black transition cursor-pointer {{ $isCurrent ? ($idx % 2 === 0 ? 'border-[#172033] text-[#172033]' : 'border-[#7b2631] text-[#7b2631]') : 'border-transparent text-slate-400 hover:border-slate-300 hover:text-slate-700' }}">
+                    <i class="fa-solid {{ $branch->bisa_booking ? 'fa-location-dot' : 'fa-store' }}"></i>
+                    <span>Cabang {{ $branch->nama_cabang }}</span>
+                    <span class="rounded-full {{ $isCurrent ? ($idx % 2 === 0 ? 'bg-[#172033] text-white' : 'bg-[#7b2631] text-white') : 'bg-slate-100 text-slate-600' }} px-2 py-0.5 text-xs font-bold">
+                        {{ $branchCount }}
+                    </span>
+                </button>
+            @endforeach
         </nav>
     </div>
 
-    {{-- TAB 1: Cabang Batu 5 --}}
-    <div id="tab-batu-lima" class="tab-content {{ $activeTab === 'batu_lima' ? '' : 'hidden' }} space-y-4">
-        <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-[#f8f7f2] p-4 text-xs">
-            <div class="flex items-center gap-2">
-                <i class="fa-solid fa-circle-info text-[#163b71]"></i>
-                <span class="text-slate-700">
-                    Cabang <strong>Batu 5</strong> memiliki 4 ruangan: <strong>Room 2 & Room 3</strong> adalah Photo Studio (bisa booking online), sedangkan <strong>Room 1 & Room 4</strong> adalah Photo Booth (walk-in).
-                </span>
+    @foreach ($branches as $idx => $branch)
+        @php
+            $branchRooms = $roomsByBranch[$branch->kode_cabang] ?? collect();
+            $isCurrent = $activeTab === $branch->kode_cabang;
+        @endphp
+        <div id="tab-{{ $branch->kode_cabang }}" class="tab-content {{ $isCurrent ? '' : 'hidden' }} space-y-4">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Ruangan Cabang {{ $branch->nama_cabang }}</span>
+                <a href="{{ route('admin.studio.create', ['cabang' => $branch->kode_cabang]) }}" class="text-xs font-bold {{ $idx % 2 === 0 ? 'text-[#172033]' : 'text-[#7b2631]' }} hover:underline">
+                    + Tambah di {{ $branch->nama_cabang }}
+                </a>
             </div>
-            <a href="{{ route('admin.studio.create', ['cabang' => 'batu_lima']) }}" class="shrink-0 font-bold text-[#172033] hover:underline">
-                + Tambah di Batu 5
-            </a>
+
+            @include('admin.studio.partials.table', [
+                'roomList' => $branchRooms,
+                'cabangName' => $branch->nama_cabang,
+                'cabangCode' => $branch->kode_cabang,
+            ])
         </div>
-
-        @include('admin.studio.partials.table', ['roomList' => $batuLimaRooms, 'cabangName' => 'Batu 5'])
-    </div>
-
-    {{-- TAB 2: Cabang Jalan Merdeka --}}
-    <div id="tab-jalan-merdeka" class="tab-content {{ $activeTab === 'jalan_merdeka' ? '' : 'hidden' }} space-y-4">
-        <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-[#f8f7f2] p-4 text-xs">
-            <div class="flex items-center gap-2">
-                <i class="fa-solid fa-circle-info text-[#7b2631]"></i>
-                <span class="text-slate-700">
-                    Cabang <strong>Jalan Merdeka</strong> memiliki 3 ruangan dan <strong>seluruhnya adalah Photo Booth</strong> (khusus walk-in langsung datang ke studio, pemilihan frame di layar PC booth).
-                </span>
-            </div>
-            <a href="{{ route('admin.studio.create', ['cabang' => 'jalan_merdeka']) }}" class="shrink-0 font-bold text-[#7b2631] hover:underline">
-                + Tambah di Jalan Merdeka
-            </a>
-        </div>
-
-        @include('admin.studio.partials.table', ['roomList' => $merdekaRooms, 'cabangName' => 'Jalan Merdeka'])
-    </div>
+    @endforeach
 </div>
 @endsection
 
@@ -136,40 +121,41 @@
     tabBtns.forEach(btn => {
         btn.addEventListener('click', function () {
             const targetId = this.getAttribute('data-tab-target');
-            const isMerdeka = targetId === 'tab-jalan-merdeka';
+            const cabangCode = this.getAttribute('data-cabang-code');
+            const useCrimson = this.getAttribute('data-active-color') === '#7b2631';
 
-            // Reset tabs styling
             tabBtns.forEach(b => {
-                b.className = 'tab-btn inline-flex items-center gap-2 border-b-2 border-transparent pb-3.5 text-sm font-black text-slate-400 hover:border-slate-300 hover:text-slate-700 transition';
+                b.className = 'tab-btn whitespace-nowrap inline-flex items-center gap-2 border-b-2 border-transparent pb-3.5 text-sm font-black text-slate-400 hover:border-slate-300 hover:text-slate-700 transition cursor-pointer';
                 const badge = b.querySelector('span:last-child');
                 if (badge) badge.className = 'rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-xs font-bold';
             });
 
-            // Active button styling
-            if (isMerdeka) {
-                this.className = 'tab-btn inline-flex items-center gap-2 border-b-2 border-[#7b2631] pb-3.5 text-sm font-black text-[#7b2631] transition';
+            if (useCrimson) {
+                this.className = 'tab-btn whitespace-nowrap inline-flex items-center gap-2 border-b-2 border-[#7b2631] pb-3.5 text-sm font-black text-[#7b2631] transition cursor-pointer';
                 const badge = this.querySelector('span:last-child');
                 if (badge) badge.className = 'rounded-full bg-[#7b2631] text-white px-2 py-0.5 text-xs font-bold';
             } else {
-                this.className = 'tab-btn inline-flex items-center gap-2 border-b-2 border-[#172033] pb-3.5 text-sm font-black text-[#172033] transition';
+                this.className = 'tab-btn whitespace-nowrap inline-flex items-center gap-2 border-b-2 border-[#172033] pb-3.5 text-sm font-black text-[#172033] transition cursor-pointer';
                 const badge = this.querySelector('span:last-child');
                 if (badge) badge.className = 'rounded-full bg-[#172033] text-white px-2 py-0.5 text-xs font-bold';
             }
 
-            // Show matching content
             tabContents.forEach(c => {
                 if (c.id === targetId) {
-                    c.classList.remove('hidden');
+                    c.classList.remove('hidden', 'panel-reveal');
+                    void c.offsetWidth;
+                    c.classList.add('panel-reveal');
                 } else {
                     c.classList.add('hidden');
+                    c.classList.remove('panel-reveal');
                 }
             });
 
-            // Update URL without full refresh
-            const cabangParam = isMerdeka ? 'jalan_merdeka' : 'batu_lima';
-            const url = new URL(window.location);
-            url.searchParams.set('tab', cabangParam);
-            window.history.replaceState({}, '', url);
+            if (cabangCode) {
+                const url = new URL(window.location);
+                url.searchParams.set('tab', cabangCode);
+                window.history.replaceState({}, '', url);
+            }
         });
     });
 })();

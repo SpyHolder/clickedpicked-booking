@@ -28,7 +28,7 @@
                 <p class="t-label text-[#7b2631] font-medium">Langkah 1 dari 4 · Reservasi Photo Studio</p>
                 <h1 class="t-h2 mt-1">Formulir pemesanan sesi</h1>
                 <p class="mt-2 t-body text-[#5c5549]">
-                    Lengkapi identitas pemesan dan pilih ruangan Photo Studio. Tarif dihitung per orang sesuai jumlah peserta yang diisi pada langkah berikutnya.
+                    Lengkapi data pemesan dan pilih ruangan studio.
                 </p>
 
                 <form method="POST" action="{{ route('booking.step1') }}" class="mt-8 space-y-5" id="step1-form">
@@ -130,6 +130,9 @@
         previewDuration.textContent = `Sesi foto ${meta.durasi} menit · jeda blok booking ${meta.jeda} menit`;
         previewCapacity.textContent = `1 – ${meta.kapasitas} orang (privat)`;
         previewBox.classList.remove('hidden');
+        previewBox.classList.remove('panel-reveal');
+        void previewBox.offsetWidth;
+        previewBox.classList.add('panel-reveal');
     }
 
     roomSelect?.addEventListener('change', function () {

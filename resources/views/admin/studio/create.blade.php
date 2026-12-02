@@ -9,39 +9,30 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-[#172033]">Tambah Ruangan Baru</h1>
-            <p class="mt-0.5 text-xs text-slate-500">
-                Pilih cabang dan jenis ruangan secara terpisah tanpa perlu mengetik manual di nama ruangan.
-            </p>
         </div>
         <a href="{{ route('admin.studio.index', ['tab' => $preselectedCabang]) }}" class="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-[#172033] hover:bg-slate-50">
             <i class="fa-solid fa-arrow-left mr-1"></i> Kembali
         </a>
     </div>
 
-    <form method="POST" action="{{ route('admin.studio.store') }}" class="mt-5 space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-2xs">
+    <form method="POST" action="{{ route('admin.studio.store') }}" enctype="multipart/form-data"
+        class="mt-5 space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-2xs">
         @csrf
 
         {{-- 1. Pilihan Cabang Studio --}}
         <div>
             <label class="field-label text-xs">Pilih Cabang Studio *</label>
             <div class="grid gap-3 sm:grid-cols-2">
-                <label class="relative flex cursor-pointer rounded-xl border-2 p-3.5 transition hover:border-[#172033] has-checked:border-[#172033] has-checked:bg-[#f3f0e8]/50">
-                    <input type="radio" name="cabang" value="batu_lima" class="mt-0.5 text-[#172033] focus:ring-[#172033]"
-                        @checked($preselectedCabang === 'batu_lima') required>
-                    <div class="ml-3">
-                        <span class="block text-sm font-black text-[#172033]">Cabang Batu 5</span>
-                        <span class="mt-0.5 block text-xs text-slate-500">Jl. Merdeka, BT 5 Atas (Tersedia Studio & Booth)</span>
-                    </div>
-                </label>
-
-                <label class="relative flex cursor-pointer rounded-xl border-2 p-3.5 transition hover:border-[#7b2631] has-checked:border-[#7b2631] has-checked:bg-[#f3f0e8]/50">
-                    <input type="radio" name="cabang" value="jalan_merdeka" class="mt-0.5 text-[#7b2631] focus:ring-[#7b2631]"
-                        @checked($preselectedCabang === 'jalan_merdeka') required>
-                    <div class="ml-3">
-                        <span class="block text-sm font-black text-[#7b2631]">Cabang Jalan Merdeka</span>
-                        <span class="mt-0.5 block text-xs text-slate-500">Jl. Merdeka (Khusus Photo Booth Walk-In)</span>
-                    </div>
-                </label>
+                @foreach ($branches ?? \App\Models\Branch::allOrderedSafely() as $branch)
+                    <label class="relative flex cursor-pointer rounded-xl border-2 p-3.5 transition hover:border-[#7b2631] has-checked:border-[#7b2631] has-checked:bg-[#f3f0e8]/50">
+                        <input type="radio" name="cabang" value="{{ $branch->kode_cabang }}" class="mt-0.5 text-[#7b2631] focus:ring-[#7b2631]"
+                            @checked($preselectedCabang === $branch->kode_cabang) required>
+                        <div class="ml-3">
+                            <span class="block text-sm font-black text-[#172033]">Cabang {{ $branch->nama_cabang }}</span>
+                            <span class="mt-0.5 block text-xs text-slate-500">{{ $branch->alamat }}</span>
+                        </div>
+                    </label>
+                @endforeach
             </div>
             @error('cabang')
                 <p class="field-error mt-1">{{ $message }}</p>
@@ -59,7 +50,7 @@
                         <span class="block text-sm font-black text-sky-900">
                             <i class="fa-solid fa-camera mr-1 text-sky-700"></i> Photo Studio
                         </span>
-                        <span class="mt-0.5 block text-xs text-slate-500">Bisa di-booking online via website. Pelanggan dapat memilih Template Frame & slot foto dari Drive.</span>
+                        <span class="mt-0.5 block text-xs text-slate-500">Booking online &amp; pilih template frame.</span>
                     </div>
                 </label>
 
@@ -70,7 +61,7 @@
                         <span class="block text-sm font-black text-amber-950">
                             <i class="fa-solid fa-cubes mr-1 text-amber-700"></i> Photo Booth
                         </span>
-                        <span class="mt-0.5 block text-xs text-slate-500">Khusus Walk-In (tanpa booking online). Pemilihan frame dilakukan langsung mandiri di layar PC booth.</span>
+                        <span class="mt-0.5 block text-xs text-slate-500">Khusus Walk-In · pilih frame di PC booth.</span>
                     </div>
                 </label>
             </div>
@@ -84,10 +75,6 @@
             <label for="nama_room" class="field-label text-xs">Nama / Nomor Ruangan *</label>
             <input id="nama_room" class="field-input text-sm font-bold" name="nama_room" value="{{ old('nama_room') }}"
                 placeholder="Contoh: Room 1 atau Room 2" required>
-            <p class="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
-                <i class="fa-solid fa-circle-info text-slate-400"></i>
-                Cukup isi nomor/nama ruangan (misal: <code>Room 1</code>). Nama cabang dan jenis ruangan akan otomatis ditangani oleh sistem.
-            </p>
             @error('nama_room')
                 <p class="field-error">{{ $message }}</p>
             @enderror
@@ -147,7 +134,18 @@
             @enderror
         </div>
 
-        <button class="w-full rounded-xl bg-[#172033] px-5 py-3.5 text-xs font-black text-white shadow-sm transition hover:bg-[#7b2631]" type="submit">
+        {{-- 6. Foto Ruangan (Opsional, Preview Rasio 4:3 Landing Page) --}}
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            @include('admin.studio.partials.image-preview', [
+                'inputId' => 'create_studio_image',
+                'keteranganId' => 'create_studio_keterangan',
+                'previewPrefix' => 'create_studio_img',
+                'isRequired' => false,
+                'labelText' => 'Foto Utama Ruangan (opsional)',
+            ])
+        </div>
+
+        <button class="w-full rounded-xl bg-[#172033] px-5 py-3.5 text-xs font-black text-white shadow-sm transition hover:bg-[#7b2631] cursor-pointer" type="submit">
             Simpan Ruangan Baru
         </button>
     </form>

@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\Branch;
 use App\Models\Room;
 use App\Models\RoomImage;
 use App\Enums\RoomStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class RoomService
@@ -17,7 +19,7 @@ class RoomService
     public function getActiveRooms(): Collection
     {
         return Room::where('status', RoomStatus::AKTIF)
-            ->with(['images'])
+            ->with(['images', 'branch'])
             ->get();
     }
 
@@ -36,7 +38,7 @@ class RoomService
      */
     public function getAllRoomsAdmin(): Collection
     {
-        return Room::with(['images'])
+        return Room::with(['images', 'branch'])
             ->orderBy('cabang')
             ->orderBy('nama_room')
             ->get();
@@ -49,7 +51,7 @@ class RoomService
     {
         return Room::where('id_room', $id)
             ->where('status', RoomStatus::AKTIF)
-            ->with(['images'])
+            ->with(['images', 'branch'])
             ->first();
     }
 
@@ -58,7 +60,16 @@ class RoomService
      */
     public function getRoomById(int $id): ?Room
     {
-        return Room::with(['images'])->find($id);
+        return Room::with(['images', 'branch'])->find($id);
+    }
+
+    private function resolveBranchId(?string $cabang): ?int
+    {
+        if (!$cabang || !Schema::hasTable('branches')) {
+            return null;
+        }
+
+        return Branch::where('kode_cabang', $cabang)->value('id_branch');
     }
 
     /**
@@ -67,10 +78,12 @@ class RoomService
     public function createRoom(array $data): Room
     {
         $isBooth = ($data['jenis_room'] ?? '') === 'photo_booth';
+        $cabang = $data['cabang'] ?? 'batu_lima';
 
         return Room::create([
             'nama_room' => $data['nama_room'],
-            'cabang' => $data['cabang'] ?? 'batu_lima',
+            'cabang' => $cabang,
+            'id_branch' => $data['id_branch'] ?? $this->resolveBranchId($cabang),
             'jenis_room' => $data['jenis_room'],
             'deskripsi' => $data['deskripsi'] ?? null,
             'kapasitas' => $data['kapasitas'],
@@ -91,9 +104,12 @@ class RoomService
         $room = Room::find($id);
         if (!$room) return null;
 
+        $cabang = $data['cabang'] ?? $room->cabang;
+
         $room->update([
             'nama_room' => $data['nama_room'] ?? $room->nama_room,
-            'cabang' => $data['cabang'] ?? $room->cabang,
+            'cabang' => $cabang,
+            'id_branch' => $data['id_branch'] ?? $this->resolveBranchId($cabang) ?? $room->id_branch,
             'jenis_room' => $data['jenis_room'] ?? $room->jenis_room,
             'deskripsi' => $data['deskripsi'] ?? $room->deskripsi,
             'kapasitas' => $data['kapasitas'] ?? $room->kapasitas,

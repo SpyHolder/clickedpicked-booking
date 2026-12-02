@@ -7,6 +7,7 @@ use App\Enums\JenisRoom;
 use App\Enums\RoomStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 class Room extends Model
 {
@@ -18,6 +19,7 @@ class Room extends Model
     protected $fillable = [
         'nama_room',
         'cabang',
+        'id_branch',
         'jenis_room',
         'deskripsi',
         'kapasitas',
@@ -27,21 +29,86 @@ class Room extends Model
         'status',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Room $room) {
+            try {
+                if (!Schema::hasTable('branches') || !Schema::hasColumn('rooms', 'id_branch')) {
+                    return;
+                }
+
+                if ($room->isDirty('id_branch') && $room->id_branch) {
+                    $branch = Branch::find($room->id_branch);
+                    if ($branch) {
+                        $room->cabang = $branch->kode_cabang;
+                    }
+                    return;
+                }
+
+                if ($room->isDirty('cabang') || empty($room->id_branch)) {
+                    $code = (string) ($room->cabang instanceof CabangStudio ? $room->cabang->value : ($room->cabang ?: 'batu_lima'));
+                    $branchId = Branch::where('kode_cabang', $code)->value('id_branch');
+                    if ($branchId) {
+                        $room->id_branch = $branchId;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Abaikan jika schema belum dimigrasi penuh
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
             'status' => RoomStatus::class,
+            'id_branch' => 'integer',
             'harga_per_orang' => 'decimal:2',
             'durasi_menit' => 'integer',
             'jeda_booking_menit' => 'integer',
         ];
     }
 
+    public function branchModel(): ?Branch
+    {
+        if ($this->relationLoaded('branch') && $this->branch) {
+            return $this->branch;
+        }
+
+        try {
+            if (Schema::hasTable('branches')) {
+                if (!empty($this->id_branch)) {
+                    $found = Branch::find($this->id_branch);
+                    if ($found) {
+                        return $found;
+                    }
+                }
+
+                $code = (string) ($this->cabang instanceof CabangStudio ? $this->cabang->value : $this->cabang);
+                if ($code !== '') {
+                    $found = Branch::where('kode_cabang', $code)->first();
+                    if ($found) {
+                        return $found;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Gunakan fallback default
+        }
+
+        $code = (string) ($this->cabang instanceof CabangStudio ? $this->cabang->value : $this->cabang);
+        return Branch::fallbackCollection()->firstWhere('kode_cabang', $code);
+    }
+
     /**
-     * Label resmi cabang studio (Batu 5 atau Jalan Merdeka).
+     * Label resmi cabang studio dari data branch (dengan fallback enum).
      */
     public function getCabangLabelAttribute(): string
     {
+        if ($branch = $this->branchModel()) {
+            return $branch->nama_cabang;
+        }
+
         if ($this->cabang instanceof CabangStudio) {
             return $this->cabang->label();
         }
@@ -122,6 +189,11 @@ class Room extends Model
     public function pricePerPerson(): float
     {
         return max(0.0, (float) ($this->harga_per_orang ?? 0));
+    }
+
+    public function branch()
+    {
+        return $this->belongsTo(Branch::class, 'id_branch', 'id_branch');
     }
 
     public function images()

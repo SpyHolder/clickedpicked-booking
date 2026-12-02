@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\RoomRequest;
+use App\Models\Branch;
 use App\Services\QrCodeService;
 use App\Services\RoomService;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +29,7 @@ class RoomController extends Controller
     {
         return view('studio.index', [
             'rooms' => $this->roomService->getActiveRooms(),
+            'branches' => Branch::activeDisplayList(),
         ]);
     }
 
@@ -44,6 +46,7 @@ class RoomController extends Controller
 
         return view('studio.show', [
             'room' => $roomModel,
+            'branch' => $roomModel->branchModel(),
         ]);
     }
 
@@ -55,15 +58,23 @@ class RoomController extends Controller
     public function adminIndex(Request $request): View
     {
         $allRooms = $this->roomService->getAllRoomsAdmin();
-        $batuLimaRooms = $allRooms->filter(fn ($r) => $r->cabang === 'batu_lima' || str_contains(strtolower((string) $r->cabang), 'batu'))->values();
-        $merdekaRooms = $allRooms->filter(fn ($r) => $r->cabang === 'jalan_merdeka' || str_contains(strtolower((string) $r->cabang), 'merdeka'))->values();
-        $activeTab = $request->query('tab', 'batu_lima');
+        $branches = Branch::allOrderedSafely();
+        $allowedCodes = $branches->pluck('kode_cabang')->all();
+        $defaultTab = $allowedCodes[0] ?? 'batu_lima';
+        $activeTab = $request->query('tab', $defaultTab);
+
+        $roomsByBranch = [];
+        foreach ($branches as $b) {
+            $roomsByBranch[$b->kode_cabang] = $allRooms->filter(function ($r) use ($b) {
+                return (int) $r->id_branch === (int) $b->id_branch || $r->cabang === $b->kode_cabang;
+            })->values();
+        }
 
         return view('admin.studio.index', [
             'rooms' => $allRooms,
-            'batuLimaRooms' => $batuLimaRooms,
-            'merdekaRooms' => $merdekaRooms,
-            'activeTab' => in_array($activeTab, ['batu_lima', 'jalan_merdeka'], true) ? $activeTab : 'batu_lima',
+            'branches' => $branches,
+            'roomsByBranch' => $roomsByBranch,
+            'activeTab' => in_array($activeTab, $allowedCodes, true) ? $activeTab : $defaultTab,
         ]);
     }
 
@@ -72,7 +83,9 @@ class RoomController extends Controller
      */
     public function create(): View
     {
-        return view('admin.studio.create');
+        return view('admin.studio.create', [
+            'branches' => Branch::allOrderedSafely(),
+        ]);
     }
 
     /**
@@ -81,7 +94,12 @@ class RoomController extends Controller
     public function store(RoomRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $this->roomService->createRoom($validated);
+        $room = $this->roomService->createRoom($validated);
+
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store("studio/{$room->id_room}", 'public');
+            $this->roomService->uploadImage($room->id_room, $path, $validated['keterangan'] ?? null);
+        }
 
         return redirect()->route('admin.studio.index', ['tab' => $validated['cabang'] ?? 'batu_lima'])
             ->with('success', 'Studio berhasil dibuat');
@@ -100,6 +118,7 @@ class RoomController extends Controller
 
         return view('admin.studio.edit', [
             'room' => $roomModel,
+            'branches' => Branch::allOrderedSafely(),
         ]);
     }
 

@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 /**
  * Validasi studio (admin create/update).
@@ -23,15 +25,24 @@ class RoomRequest extends FormRequest
 
     public function rules(): array
     {
+        $cabangRule = ['required', 'string'];
+        if (Schema::hasTable('branches')) {
+            $cabangRule[] = Rule::exists('branches', 'kode_cabang');
+        } else {
+            $cabangRule[] = 'in:batu_lima,jalan_merdeka';
+        }
+
         return [
             'nama_room' => 'required|string|max:100',
-            'cabang' => 'required|string|in:batu_lima,jalan_merdeka',
+            'cabang' => $cabangRule,
             'jenis_room' => 'required|string|max:50',
             'deskripsi' => 'nullable|string',
             'kapasitas' => 'required|integer|min:1',
             'harga_per_orang' => 'nullable|numeric|min:0',
             'durasi_menit' => 'nullable|integer|min:1|max:240',
             'jeda_booking_menit' => 'nullable|integer|min:1|max:240',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'keterangan' => 'nullable|string|max:100',
         ];
     }
 
@@ -41,7 +52,8 @@ class RoomRequest extends FormRequest
             'nama_room.required' => 'Nama studio wajib diisi (contoh: Room 1)',
             'nama_room.max' => 'Nama studio maksimal 100 karakter',
             'cabang.required' => 'Pilih cabang studio',
-            'cabang.in' => 'Cabang yang dipilih tidak valid (pilih Batu 5 atau Jalan Merdeka)',
+            'cabang.in' => 'Cabang yang dipilih tidak valid',
+            'cabang.exists' => 'Cabang yang dipilih belum terdaftar',
             'jenis_room.required' => 'Pilih jenis studio',
             'kapasitas.required' => 'Kapasitas maksimal wajib diisi',
             'kapasitas.integer' => 'Kapasitas harus berupa angka',
@@ -54,6 +66,9 @@ class RoomRequest extends FormRequest
             'jeda_booking_menit.integer' => 'Jeda booking harus berupa angka menit',
             'jeda_booking_menit.min' => 'Jeda booking minimal 1 menit',
             'jeda_booking_menit.max' => 'Jeda booking maksimal 240 menit',
+            'image.image' => 'File foto ruangan harus berupa gambar',
+            'image.mimes' => 'Format foto harus JPG, PNG, atau WEBP',
+            'image.max' => 'Ukuran foto maksimal 5MB',
         ];
     }
 }

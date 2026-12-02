@@ -66,10 +66,13 @@
                         {{ $room->deskripsi ?: 'Studio nyaman dengan tata cahaya terkalibrasi untuk mengabadikan momen terbaik bersama orang-orang terdekat Anda.' }}
                     </p>
 
+                    @php
+                        $branchInfo = $branch ?? $room->branchModel();
+                    @endphp
                     <div class="t-rows mt-6 tabular-nums">
                         <div class="t-row">
                             <span class="text-[#5c5549]">Lokasi Cabang</span>
-                            <span class="font-medium text-[#1e1b16]">{{ $room->cabang_label }} ({{ $room->cabang === 'jalan_merdeka' ? 'Jl. Merdeka, Kota Lama' : 'Jl. Merdeka, BT 5 Atas' }})</span>
+                            <span class="font-medium text-[#1e1b16]">{{ $room->cabang_label }} ({{ $branchInfo?->alamat ?: ($room->cabang === 'jalan_merdeka' ? 'Jl. Merdeka, Kota Lama' : 'Jl. Merdeka, BT 5 Atas') }})</span>
                         </div>
                         <div class="t-row">
                             <span class="text-[#5c5549]">Kategori Ruangan</span>
@@ -109,11 +112,11 @@
                         @endif
                         <div class="t-row">
                             <span class="text-[#5c5549]">Senin – Kamis</span>
-                            <span class="font-medium text-[#1e1b16]">13.00 – 22.00 WIB</span>
+                            <span class="font-medium text-[#1e1b16]">{{ $branchInfo ? $branchInfo->weekdayHoursLabel() : '13.00 – 22.00 WIB' }}</span>
                         </div>
                         <div class="t-row">
                             <span class="text-[#5c5549]">Jumat – Minggu</span>
-                            <span class="font-medium text-[#1e1b16]">11.00 – 22.00 WIB</span>
+                            <span class="font-medium text-[#1e1b16]">{{ $branchInfo ? $branchInfo->weekendHoursLabel() : '11.00 – 22.00 WIB' }}</span>
                         </div>
                     </div>
 
@@ -130,7 +133,7 @@
                     <p class="t-label text-[#7b2631] font-medium">Tarif &amp; ketentuan sesi · {{ $room->nama_room }}</p>
                     <h2 class="t-h2 mt-1">Hitung tarif per orang</h2>
                     <p class="mt-2 text-sm text-[#5c5549]">
-                        Tidak memakai sistem paket. Biaya sesi dihitung berdasarkan jumlah peserta yang hadir dan ruangan terkunci privat untuk grup Anda.
+                        Biaya dihitung per peserta dengan ruangan terkunci privat untuk grup Anda.
                     </p>
 
                     <div class="mt-6 bg-[#faf7f1] border border-[var(--line)] p-6 tabular-nums">

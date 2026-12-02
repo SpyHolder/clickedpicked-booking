@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Enums\RoomStatus;
 use App\Models\Admin;
+use App\Models\Branch;
 use App\Models\Room;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class RoomBranchManagementTest extends TestCase
@@ -181,5 +184,141 @@ class RoomBranchManagementTest extends TestCase
             ->assertSee('Cabang Jalan Merdeka')
             ->assertSee('Bisa Booking')
             ->assertSee('Walk-In Only');
+    }
+
+    public function test_admin_can_create_edit_branch_and_sync_public_pages_and_booking_slots(): void
+    {
+        // Admin dapat melihat cabang awal hasil migrasi
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.branches.index'))
+            ->assertOk()
+            ->assertSee('Batu 5')
+            ->assertSee('Jalan Merdeka');
+
+        // Edit Cabang Batu 5 (ubah alamat, jam buka, & jam slot booking)
+        $batuBranch = Branch::where('kode_cabang', 'batu_lima')->firstOrFail();
+
+        $this->actingAs($this->admin, 'admin')
+            ->put(route('admin.branches.update', $batuBranch->id_branch), [
+                'nama_cabang' => 'Batu 5 Utama',
+                'nama_studio' => 'Clicked Picked Studios Flagship',
+                'alamat' => 'Jl. Raya Batu 5 Atas No. 88',
+                'kota' => 'Tanjungpinang',
+                'deskripsi' => 'Studio utama dengan pencahayaan baru.',
+                'jam_buka_weekday' => '14:00',
+                'jam_tutup_weekday' => '23:00',
+                'jam_buka_weekend' => '10:00',
+                'jam_tutup_weekend' => '23:00',
+                'jam_slot_mulai' => '14:00',
+                'jam_slot_selesai' => '17:00',
+                'bisa_booking' => '1',
+                'urutan' => 1,
+                'google_maps_embed_url' => '<iframe src="https://www.google.com/maps/embed?pb=!1m18!test-batu"></iframe>',
+            ])
+            ->assertRedirect(route('admin.branches.index'))
+            ->assertSessionHas('success');
+
+        $batuBranch->refresh();
+        $this->assertSame('https://www.google.com/maps/embed?pb=!1m18!test-batu', $batuBranch->google_maps_embed_url);
+
+        // Tambah cabang baru ke-3 dan buat ruangan baru di cabang tersebut
+        $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.branches.store'), [
+                'nama_cabang' => 'Bintan Center',
+                'nama_studio' => 'Clicked Picked Studios 3',
+                'alamat' => 'Jl. DI Panjaitan Km. 9',
+                'kota' => 'Tanjungpinang',
+                'jam_buka_weekday' => '12:00',
+                'jam_tutup_weekday' => '21:00',
+                'jam_buka_weekend' => '10:00',
+                'jam_tutup_weekend' => '22:00',
+                'jam_slot_mulai' => '12:00',
+                'jam_slot_selesai' => '20:00',
+                'bisa_booking' => '1',
+            ])
+            ->assertRedirect(route('admin.branches.index'));
+
+        $this->assertDatabaseHas('branches', [
+            'kode_cabang' => 'bintan_center',
+            'nama_studio' => 'Clicked Picked Studios 3',
+            'alamat' => 'Jl. DI Panjaitan Km. 9',
+        ]);
+
+        $room = Room::create([
+            'nama_room' => 'Room VIP',
+            'cabang' => 'batu_lima',
+            'jenis_room' => 'photo_studio',
+            'kapasitas' => 8,
+            'harga_per_orang' => 35000,
+            'durasi_menit' => 10,
+            'jeda_booking_menit' => 30,
+            'status' => RoomStatus::AKTIF->value,
+        ]);
+
+        // Halaman publik langsung mencerminkan perubahan dari tabel branches
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Jl. Raya Batu 5 Atas No. 88')
+            ->assertSee('Clicked Picked Studios Flagship')
+            ->assertSee('Bintan Center')
+            ->assertSee('Clicked Picked Studios 3')
+            ->assertSee('14.00 – 23.00 WIB')
+            ->assertSee('https://www.google.com/maps/embed?pb=!1m18!test-batu', false)
+            ->assertSee('https://www.google.com/maps/search/?api=1&query=')
+            ->assertSee('Buka di Google Maps')
+            ->assertDontSee('openstreetmap.org');
+
+        $this->get(route('studio.show', $room->id_room))
+            ->assertOk()
+            ->assertSee('Jl. Raya Batu 5 Atas No. 88')
+            ->assertSee('14.00 – 23.00 WIB');
+
+        // Generator slot booking mengikuti jam_slot_mulai & jam_slot_selesai milik branch
+        $targetDate = now()->addDays(2)->toDateString();
+        $slots = collect($this->getJson(route('booking.slots', [
+            'id_room' => $room->id_room,
+            'tanggal_sesi' => $targetDate,
+        ]))->assertOk()->json('data'));
+
+        $this->assertNull($slots->firstWhere('jam_mulai', '10:00'));
+        $this->assertNotNull($slots->firstWhere('jam_mulai', '14:00'));
+        $this->assertNull($slots->firstWhere('jam_mulai', '18:00'));
+    }
+
+    public function test_admin_can_create_room_with_image_and_see_4_by_3_preview_on_create_and_edit(): void
+    {
+        Storage::fake('public');
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.studio.create'))
+            ->assertOk()
+            ->assertSee('aspect-[4/3]')
+            ->assertSee('Preview 4:3 (Beranda)');
+
+        $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.studio.store'), [
+                'nama_room' => 'Booth Pastel',
+                'cabang' => 'jalan_merdeka',
+                'jenis_room' => 'photo_booth',
+                'kapasitas' => 4,
+                'harga_per_orang' => 0,
+                'durasi_menit' => 8,
+                'jeda_booking_menit' => 30,
+                'keterangan' => 'Backdrop Cream',
+                'image' => UploadedFile::fake()->image('booth.jpg', 1200, 900),
+            ])
+            ->assertRedirect(route('admin.studio.index', ['tab' => 'jalan_merdeka']))
+            ->assertSessionHas('success');
+
+        $room = Room::with('images')->where('nama_room', 'Booth Pastel')->firstOrFail();
+        $this->assertCount(1, $room->images);
+        Storage::disk('public')->assertExists($room->images->first()->image_url);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.studio.edit', $room->id_room))
+            ->assertOk()
+            ->assertSee('aspect-[4/3]')
+            ->assertSee('Foto Utama Beranda')
+            ->assertSee('Backdrop Cream');
     }
 }
