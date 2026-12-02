@@ -42,6 +42,7 @@ class PublicEditFotoRequest extends FormRequest
             'jumlah_slot' => 'nullable|integer|min:1|max:20',
             'items' => 'required|array|min:1|max:50',
             'items.*.nama_file' => 'required|string|max:255',
+            'items.*.drive_file_id' => 'nullable|string|max:255',
             'items.*.instruksi_edit' => 'nullable|string|max:500',
             'catatan' => 'nullable|string|max:1000',
             'persetujuan_data' => 'accepted',

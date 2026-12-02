@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 600" width="360" height="600">
+  <!-- Frame Background: Retro Film 3-Slot -->
+  <rect width="360" height="600" rx="10" fill="#231f20"/>
+
+  <!-- Left & Right Film Sprocket Holes -->
+  <g fill="#f3f0e8" opacity="0.85">
+    <rect x="12" y="30" width="14" height="20" rx="2"/><rect x="334" y="30" width="14" height="20" rx="2"/>
+    <rect x="12" y="75" width="14" height="20" rx="2"/><rect x="334" y="75" width="14" height="20" rx="2"/>
+    <rect x="12" y="120" width="14" height="20" rx="2"/><rect x="334" y="120" width="14" height="20" rx="2"/>
+    <rect x="12" y="165" width="14" height="20" rx="2"/><rect x="334" y="165" width="14" height="20" rx="2"/>
+    <rect x="12" y="210" width="14" height="20" rx="2"/><rect x="334" y="210" width="14" height="20" rx="2"/>
+    <rect x="12" y="255" width="14" height="20" rx="2"/><rect x="334" y="255" width="14" height="20" rx="2"/>
+    <rect x="12" y="300" width="14" height="20" rx="2"/><rect x="334" y="300" width="14" height="20" rx="2"/>
+    <rect x="12" y="345" width="14" height="20" rx="2"/><rect x="334" y="345" width="14" height="20" rx="2"/>
+    <rect x="12" y="390" width="14" height="20" rx="2"/><rect x="334" y="390" width="14" height="20" rx="2"/>
+    <rect x="12" y="435" width="14" height="20" rx="2"/><rect x="334" y="435" width="14" height="20" rx="2"/>
+    <rect x="12" y="480" width="14" height="20" rx="2"/><rect x="334" y="480" width="14" height="20" rx="2"/>
+    <rect x="12" y="525" width="14" height="20" rx="2"/><rect x="334" y="525" width="14" height="20" rx="2"/>
+  </g>
+
+  <text x="180" y="36" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f59e0b" letter-spacing="2">CLICKED FILM 400 · BATU LIMA</text>
+
+  <!-- 3 Film Frames -->
+  <g transform="translate(42, 50)">
+    <rect width="276" height="145" rx="3" fill="#dfd8c8" stroke="#cbbb9e" stroke-width="2"/>
+    <circle cx="138" cy="60" r="20" fill="#475569"/>
+    <path d="M98 145 C98 100 178 100 178 145 Z" fill="#475569"/>
+    <rect x="8" y="8" width="74" height="22" rx="3" fill="#f59e0b"/>
+    <text x="45" y="23" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#172033">EXP 01A</text>
+  </g>
+
+  <g transform="translate(42, 210)">
+    <rect width="276" height="145" rx="3" fill="#e5dec9" stroke="#cbbb9e" stroke-width="2"/>
+    <circle cx="116" cy="60" r="18" fill="#172033"/>
+    <path d="M84 145 C84 104 148 104 148 145 Z" fill="#172033"/>
+    <circle cx="164" cy="64" r="18" fill="#7b2631"/>
+    <path d="M132 145 C132 106 196 106 196 145 Z" fill="#7b2631"/>
+    <rect x="8" y="8" width="74" height="22" rx="3" fill="#f59e0b"/>
+    <text x="45" y="23" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#172033">EXP 02A</text>
+  </g>
+
+  <g transform="translate(42, 370)">
+    <rect width="276" height="145" rx="3" fill="#dfd8c8" stroke="#cbbb9e" stroke-width="2"/>
+    <circle cx="138" cy="58" r="20" fill="#163b71"/>
+    <path d="M96 145 C96 100 180 100 180 145 Z" fill="#163b71"/>
+    <rect x="8" y="8" width="74" height="22" rx="3" fill="#f59e0b"/>
+    <text x="45" y="23" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#172033">EXP 03A</text>
+  </g>
+
+  <text x="180" y="550" text-anchor="middle" font-family="monospace" font-size="15" font-weight="bold" fill="#f59e0b">Retro Film 3-Slot</text>
+  <text x="180" y="570" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#cbd5e1" letter-spacing="1.5">TEMPLATE FR-04 · 3 SLOT FOTO</text>
+</svg>

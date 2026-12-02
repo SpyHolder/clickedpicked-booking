@@ -14,12 +14,6 @@
             </p>
         </div>
         <div class="flex gap-2">
-            @if (!$room->isPhotoBooth())
-                <a href="{{ route('admin.studio.packages', $room->id_room) }}"
-                    class="rounded-md bg-[#cbbb9e] px-3.5 py-2 text-xs font-bold text-[#172033] hover:bg-[#b9a688]">
-                    <i class="fa-solid fa-tags mr-1"></i> Kelola Paket
-                </a>
-            @endif
             <a href="{{ route('admin.studio.index', ['tab' => $currentCabang]) }}"
                 class="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-[#172033] hover:bg-slate-50">
                 <i class="fa-solid fa-arrow-left mr-1"></i> Kembali
@@ -106,12 +100,45 @@
                 @enderror
             </div>
 
-            <div>
-                <label for="kapasitas" class="field-label text-xs">Kapasitas Maksimal (Orang) *</label>
-                <input id="kapasitas" class="field-input text-sm" type="number" name="kapasitas" value="{{ old('kapasitas', $room->kapasitas) }}" min="1" max="50" required>
-                @error('kapasitas')
-                    <p class="field-error">{{ $message }}</p>
-                @enderror
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label for="kapasitas" class="field-label text-xs">Kapasitas Maksimal (Orang) *</label>
+                    <input id="kapasitas" class="field-input text-sm" type="number" name="kapasitas" value="{{ old('kapasitas', $room->kapasitas) }}" min="1" max="50" required>
+                    @error('kapasitas')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="harga_per_orang" class="field-label text-xs">Tarif per Orang (Rp) *</label>
+                    <input id="harga_per_orang" class="field-input text-sm font-bold" type="number" name="harga_per_orang"
+                        value="{{ old('harga_per_orang', (int) $room->pricePerPerson()) }}" min="0" step="1000" required>
+                    @error('harga_per_orang')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label for="durasi_menit" class="field-label text-xs">Durasi Foto Studio (Menit) *</label>
+                    <input id="durasi_menit" class="field-input text-sm" type="number" name="durasi_menit"
+                        value="{{ old('durasi_menit', $room->sessionDurationMenit()) }}" min="1" max="240" required>
+                    <p class="mt-1 text-[11px] text-slate-500">Durasi pemotretan dalam studio.</p>
+                    @error('durasi_menit')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="jeda_booking_menit" class="field-label text-xs">Jeda / Blok Booking (Menit) *</label>
+                    <input id="jeda_booking_menit" class="field-input text-sm" type="number" name="jeda_booking_menit"
+                        value="{{ old('jeda_booking_menit', $room->slotIntervalMenit()) }}" min="1" max="240" required>
+                    <p class="mt-1 text-[11px] text-slate-500">Rentang blok per slot jadwal.</p>
+                    @error('jeda_booking_menit')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
 
             <div>

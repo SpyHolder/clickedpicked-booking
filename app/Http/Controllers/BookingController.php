@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\DriveStorage;
 use App\Enums\BookingStatus;
 use App\Http\Requests\BookingStep1Request;
 use App\Http\Requests\BookingStep2Request;
@@ -22,7 +23,7 @@ class BookingController extends Controller
     // ==================== PUBLIC: Wizard ====================
 
     /**
-     * Langkah 1: form data diri, pilih studio dan paket.
+     * Langkah 1: form data diri dan pilih ruangan studio.
      */
     public function showWizard(): View
     {
@@ -44,7 +45,6 @@ class BookingController extends Controller
                 'no_hp_pelanggan' => $validated['no_hp_pelanggan'],
                 'email_pelanggan' => $validated['email_pelanggan'] ?? null,
                 'id_room' => (int) $validated['id_room'],
-                'id_package' => (int) $validated['id_package'],
             ],
         ]);
 
@@ -52,20 +52,27 @@ class BookingController extends Controller
     }
 
     /**
-     * Langkah 2: pilih slot waktu. Jika tidak ada draft, kembali ke langkah 1.
+     * Langkah 2: pilih slot waktu & jumlah peserta. Jika tidak ada draft, kembali ke langkah 1.
      */
     public function showStep2(): View|RedirectResponse
     {
         $draft = session('booking_draft');
 
-        if (!$draft) {
+        if (!$draft || empty($draft['id_room'])) {
             return redirect()->route('booking.wizard')
                 ->with('error', 'Silakan mulai dari langkah pertama');
         }
 
+        $room = $this->roomService->getActiveRoomById((int) $draft['id_room']);
+        if (!$room || $room->isPhotoBooth()) {
+            session()->forget('booking_draft');
+            return redirect()->route('booking.wizard')
+                ->with('error', 'Studio yang dipilih tidak tersedia.');
+        }
+
         return view('booking.step2', [
             'draft' => $draft,
-            'room' => $this->roomService->getActiveRoomById($draft['id_room']),
+            'room' => $room,
         ]);
     }
 
@@ -75,14 +82,13 @@ class BookingController extends Controller
     public function getAvailableSlots(Request $request): JsonResponse
     {
         $roomId = $request->query('id_room');
-        $packageId = $request->query('id_package');
         $date = $request->query('tanggal_sesi');
 
-        if (!$roomId || !$packageId || !$date) {
+        if (!$roomId || !$date) {
             return response()->json(['success' => false, 'message' => 'Parameter tidak lengkap'], 400);
         }
 
-        $slots = $this->bookingService->getAvailableSlots((int) $roomId, (int) $packageId, $date);
+        $slots = $this->bookingService->getAvailableSlots((int) $roomId, (string) $date);
 
         return response()->json(['success' => true, 'data' => $slots]);
     }
@@ -206,11 +212,13 @@ class BookingController extends Controller
      */
     public function adminIndex(Request $request): View
     {
-        $status = $request->query('status');
+        $filters = $request->only(['status', 'q', 'tanggal_dari', 'tanggal_sampai']);
+        $status = $filters['status'] ?? null;
 
         return view('admin.booking.index', [
-            'bookings' => $this->bookingService->getAllBookings(status: $status),
+            'bookings' => $this->bookingService->getAllBookings(status: $status, filters: $filters),
             'currentStatus' => $status,
+            'filters' => $filters,
         ]);
     }
 
@@ -219,16 +227,44 @@ class BookingController extends Controller
      */
     public function adminShow(int $booking): View
     {
-        $bookingModel = \App\Models\Booking::with(['details.room', 'details.package', 'payments.verifier'])
+        $bookingModel = \App\Models\Booking::with(['details.room', 'payments.verifier'])
             ->find($booking);
 
         if (!$bookingModel) {
             abort(404, 'Booking tidak ditemukan');
         }
 
+        $drive = app(DriveStorage::class);
+        $driveConfigured = $drive->isConfigured();
+        $rawPhotoCount = null;
+        if ($driveConfigured && !empty($bookingModel->raw_drive_folder_id)) {
+            try {
+                $rawPhotoCount = count($drive->listFolderImages((string) $bookingModel->raw_drive_folder_id));
+            } catch (\Throwable) {
+                $rawPhotoCount = null;
+            }
+        }
+
         return view('admin.booking.show', [
             'booking' => $bookingModel,
+            'driveConfigured' => $driveConfigured,
+            'rawPhotoCount' => $rawPhotoCount,
         ]);
+    }
+
+    /**
+     * Buat / siapkan folder raw private bertingkat di Google Drive untuk booking ini.
+     */
+    public function createRawFolder(int $booking): RedirectResponse
+    {
+        $bookingModel = \App\Models\Booking::find($booking);
+        if (!$bookingModel) {
+            return back()->with('error', 'Booking tidak ditemukan');
+        }
+
+        $result = $this->bookingService->ensureBookingRawFolder($bookingModel);
+
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
     }
 
     /**

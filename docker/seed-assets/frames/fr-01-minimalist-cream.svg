@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 560" width="360" height="560">
+  <!-- Frame Background: Minimalist Cream -->
+  <rect width="360" height="560" rx="14" fill="#f3f0e8" stroke="#d8d0c0" stroke-width="4"/>
+  <rect x="14" y="14" width="332" height="532" rx="8" fill="none" stroke="#cbbb9e" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="180" y="42" text-anchor="middle" font-family="Georgia, serif" font-size="13" font-style="italic" fill="#7b2631" letter-spacing="2">CLICKED PICKED STUDIOS</text>
+
+  <!-- Slot 1 Sample Photo -->
+  <g transform="translate(34, 58)">
+    <rect width="292" height="195" rx="6" fill="#dcd6c8" stroke="#b8ae99" stroke-width="1.5"/>
+    <!-- Sun & Studio Backdrop Illustration -->
+    <circle cx="235" cy="52" r="24" fill="#e9e2d0"/>
+    <path d="M0 155 Q90 120 160 150 T292 140 L292 195 L0 195 Z" fill="#c7beab"/>
+    <!-- Portrait Silhouette Couple -->
+    <circle cx="120" cy="82" r="22" fill="#525b6c"/>
+    <path d="M82 195 C82 138 158 138 158 195 Z" fill="#525b6c"/>
+    <circle cx="176" cy="90" r="20" fill="#7b2631"/>
+    <path d="M142 195 C142 145 210 145 210 195 Z" fill="#7b2631"/>
+    <!-- Slot Badge -->
+    <rect x="10" y="10" width="76" height="24" rx="4" fill="#172033" opacity="0.88"/>
+    <text x="48" y="26" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#ffffff">CONTOH #1</text>
+  </g>
+
+  <!-- Slot 2 Sample Photo -->
+  <g transform="translate(34, 272)">
+    <rect width="292" height="195" rx="6" fill="#d5cfc2" stroke="#b8ae99" stroke-width="1.5"/>
+    <circle cx="65" cy="52" r="20" fill="#e9e2d0"/>
+    <path d="M0 160 Q110 125 200 155 T292 145 L292 195 L0 195 Z" fill="#bfb5a0"/>
+    <!-- Portrait Silhouette Pose 2 -->
+    <circle cx="115" cy="86" r="21" fill="#172033"/>
+    <path d="M78 195 C78 140 152 140 152 195 Z" fill="#172033"/>
+    <circle cx="175" cy="82" r="21" fill="#3b4c6b"/>
+    <path d="M140 195 C140 138 212 138 212 195 Z" fill="#3b4c6b"/>
+    <!-- Slot Badge -->
+    <rect x="10" y="10" width="76" height="24" rx="4" fill="#172033" opacity="0.88"/>
+    <text x="48" y="26" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#ffffff">CONTOH #2</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="180" y="502" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="bold" fill="#172033">Minimalist Cream Duo</text>
+  <text x="180" y="522" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#64748b" letter-spacing="1.5">TEMPLATE FR-01 · 2 SLOT FOTO</text>
+</svg>

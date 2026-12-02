@@ -2,8 +2,11 @@
 @section('title', 'Pilih Jadwal — Langkah 2')
 @section('content')
 @php
-    $selectedPackage = $room?->packages?->firstWhere('id_package', $draft['id_package'] ?? null);
+    $unitPrice = (int) ($room?->pricePerPerson() ?? 0);
+    $durationMenit = $room?->sessionDurationMenit() ?? 8;
+    $intervalMenit = $room?->slotIntervalMenit() ?? 30;
     $maxCapacity = $room?->kapasitas ?? 10;
+    $initialPeople = max(1, min($maxCapacity, (int) old('jumlah_orang', 2)));
 @endphp
 
 <section class="py-12 sm:py-16">
@@ -16,10 +19,10 @@
             <div class="border border-[var(--line)] bg-[#faf7f1] p-7 sm:p-10">
                 <div class="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-[var(--line)]">
                     <div>
-                        <p class="t-label text-[#7b2631] font-medium">Langkah 2 dari 4 · Jadwal Sesi</p>
-                        <h1 class="t-h2 mt-1">Pilih tanggal dan jam mulai</h1>
+                        <p class="t-label text-[#7b2631] font-medium">Langkah 2 dari 4 · Jadwal &amp; Peserta</p>
+                        <h1 class="t-h2 mt-1">Pilih tanggal, jumlah orang &amp; jam sesi</h1>
                         <p class="mt-1 t-body text-[#5c5549]">
-                            Pilih slot waktu yang tersedia. Jadwal akan langsung dikunci untuk sesi Anda.
+                            Ruangan terkunci privat untuk grup Anda selama jeda slot ({{ $intervalMenit }} menit), termasuk sesi foto {{ $durationMenit }} menit.
                         </p>
                     </div>
                     <a href="{{ route('booking.wizard') }}" class="t-btn t-btn-secondary text-sm min-h-[42px] px-4">
@@ -36,16 +39,19 @@
                         <p class="font-mono text-xs text-[#5c5549]">{{ $draft['no_hp_pelanggan'] ?? '' }}</p>
                     </div>
                     <div>
-                        <span class="t-label">Ruang &amp; Paket</span>
-                        <p class="mt-0.5 font-semibold text-[#1e1b16]">{{ $room?->nama_room ?? 'Studio' }}</p>
+                        <span class="t-label">Studio &amp; Tarif</span>
+                        <p class="mt-0.5 font-semibold text-[#1e1b16]">{{ $room?->cabang_label }} — {{ $room?->nama_room ?? 'Studio' }}</p>
                         <p class="text-xs font-medium text-[#7b2631]">
-                            {{ $selectedPackage ? $selectedPackage->tipe_harga . ' (' . $selectedPackage->durasi_menit . ' menit)' : '-' }}
+                            Rp {{ number_format($unitPrice, 0, ',', '.') }} / orang · Foto {{ $durationMenit }} mnt (blok {{ $intervalMenit }} mnt)
                         </p>
                     </div>
                     <div class="sm:text-right">
                         <span class="t-label">Estimasi Tagihan</span>
-                        <p class="mt-0.5 text-lg font-semibold text-[#1e1b16]">
-                            {{ $selectedPackage ? 'Rp ' . number_format($selectedPackage->harga, 0, ',', '.') : '-' }}
+                        <p id="live-total-price" class="mt-0.5 text-lg font-semibold text-[#7b2631]">
+                            Rp {{ number_format($unitPrice * $initialPeople, 0, ',', '.') }}
+                        </p>
+                        <p id="live-price-breakdown" class="text-xs text-[#5c5549]">
+                            {{ $initialPeople }} orang × Rp {{ number_format($unitPrice, 0, ',', '.') }}
                         </p>
                     </div>
                 </div>
@@ -66,9 +72,9 @@
                         </div>
 
                         <div>
-                            <label for="jumlah_orang" class="field-label">Jumlah peserta <span class="text-[#5c5549] font-normal">(Maks. {{ $maxCapacity }} orang)</span></label>
+                            <label for="jumlah_orang" class="field-label">Jumlah peserta <span class="text-[#5c5549] font-normal">(Min. 1 · Maks. {{ $maxCapacity }} orang)</span></label>
                             <input class="field-input tabular-nums" type="number" inputmode="numeric" name="jumlah_orang" id="jumlah_orang"
-                                min="1" max="{{ $maxCapacity }}" value="{{ old('jumlah_orang', 2) }}" required>
+                                min="1" max="{{ $maxCapacity }}" value="{{ $initialPeople }}" required>
                             @error('jumlah_orang')
                                 <p class="field-error" role="alert">{{ $message }}</p>
                             @enderror
@@ -76,10 +82,13 @@
                     </div>
 
                     <div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <label class="field-label mb-0">Jam mulai sesi</label>
                             <span id="selected-slot-badge" class="hidden status-badge bg-[#1e1b16] text-[#f4efe5] tabular-nums"></span>
                         </div>
+                        <p class="mt-1 text-xs text-[#5c5549]">
+                            Setiap sesi berlangsung <strong>{{ $durationMenit }} menit</strong> dan mengunci ruangan penuh selama <strong>{{ $intervalMenit }} menit</strong> (sisa waktu untuk menunggu/pilih foto).
+                        </p>
 
                         <div id="slots" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
                             <p class="col-span-full border border-dashed border-[var(--line-strong)] ground-surface p-6 text-center text-sm text-[#5c5549]">
@@ -107,17 +116,37 @@
 <script>
 (function () {
     const dateInput = document.querySelector('#tanggal_sesi');
+    const peopleInput = document.querySelector('#jumlah_orang');
     const slotsContainer = document.querySelector('#slots');
     const selectedInput = document.querySelector('#jam_mulai');
     const slotBadge = document.querySelector('#selected-slot-badge');
+    const liveTotalEl = document.querySelector('#live-total-price');
+    const liveBreakdownEl = document.querySelector('#live-price-breakdown');
+    const unitPrice = @json($unitPrice);
+    const maxCapacity = @json((int) $maxCapacity);
     const draft = @json($draft);
+
+    function formatRupiah(amount) {
+        return 'Rp ' + Number(amount || 0).toLocaleString('id-ID');
+    }
+
+    function updatePricePreview() {
+        if (!peopleInput || !liveTotalEl || !liveBreakdownEl) return;
+        const count = Math.max(1, Math.min(maxCapacity, parseInt(peopleInput.value || '1', 10) || 1));
+        liveTotalEl.textContent = formatRupiah(count * unitPrice);
+        liveBreakdownEl.textContent = `${count} orang × ${formatRupiah(unitPrice)}`;
+    }
+
+    peopleInput?.addEventListener('input', updatePricePreview);
+    peopleInput?.addEventListener('change', updatePricePreview);
+    updatePricePreview();
 
     async function loadSlots() {
         if (!dateInput.value) return;
         slotsContainer.innerHTML = '<p class="col-span-full ground-surface p-6 text-center text-sm font-medium text-[#5c5549]">Memeriksa jadwal tersedia...</p>';
 
         try {
-            const url = `{{ route('booking.slots') }}?id_room=${draft.id_room}&id_package=${draft.id_package}&tanggal_sesi=${dateInput.value}`;
+            const url = `{{ route('booking.slots') }}?id_room=${draft.id_room}&tanggal_sesi=${dateInput.value}`;
             const response = await fetch(url);
             const result = await response.json();
             slotsContainer.innerHTML = '';
@@ -129,11 +158,17 @@
 
             result.data.forEach(slot => {
                 const time = typeof slot === 'string' ? slot : (slot.jam_mulai ?? slot.time);
+                const endSession = slot.jam_selesai ?? '';
+                const blockEnd = slot.jam_blok_selesai ?? '';
                 const isAvailable = typeof slot === 'object' && 'available' in slot ? slot.available : true;
 
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.textContent = time + ' WIB';
+
+                const displayEnd = blockEnd || endSession;
+                const rangeLabel = displayEnd ? `${time} - ${displayEnd}` : `${time} WIB`;
+
+                button.textContent = rangeLabel;
 
                 if (!isAvailable) {
                     button.disabled = true;
@@ -147,7 +182,7 @@
                     button.onclick = () => {
                         selectedInput.value = time;
                         if (slotBadge) {
-                            slotBadge.textContent = 'Terpilih: ' + time + ' WIB';
+                            slotBadge.textContent = `Terpilih: ${rangeLabel} WIB`;
                             slotBadge.classList.remove('hidden');
                         }
                         slotsContainer.querySelectorAll('button:not(:disabled)').forEach(item => {

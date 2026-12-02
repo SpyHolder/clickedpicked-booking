@@ -66,15 +66,15 @@
                     </div>
                     @if ($firstDetail)
                         <div class="t-row">
-                            <span class="text-[#5c5549]">Studio &amp; Paket</span>
+                            <span class="text-[#5c5549]">Studio &amp; Peserta</span>
                             <strong class="font-medium text-[#1e1b16]">
-                                {{ $firstDetail->room?->nama_room }} ({{ $firstDetail->package?->tipe_harga }})
+                                {{ $firstDetail->room?->nama_room }} ({{ $firstDetail->jumlah_orang }} orang)
                             </strong>
                         </div>
                         <div class="t-row">
                             <span class="text-[#5c5549]">Jadwal Sesi</span>
                             <strong class="font-medium text-[#1e1b16]">
-                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ $firstDetail->jam_mulai }} – {{ $firstDetail->jam_selesai }} WIB
+                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr($firstDetail->effectiveBlockEnd(), 0, 5) }} WIB
                             </strong>
                         </div>
                     @endif

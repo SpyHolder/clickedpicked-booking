@@ -38,9 +38,4 @@ class EditedPhoto extends Model
     {
         return $this->belongsTo(EditRequestItem::class, 'id_item', 'id_item');
     }
-
-    public function deliveryItems()
-    {
-        return $this->hasMany(DeliveryItem::class, 'id_photo', 'id_photo');
-    }
 }

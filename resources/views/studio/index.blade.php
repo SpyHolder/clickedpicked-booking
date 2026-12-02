@@ -62,8 +62,7 @@
             @forelse ($rooms as $idx => $room)
                 @php
                     $isBooth = $room->isPhotoBooth();
-                    $activePackages = $room->packages ?? collect();
-                    $minPrice = $activePackages->min('harga');
+                    $pricePerPerson = $room->pricePerPerson();
                     $firstImage = $room->images->first()->image_url ?? null;
                     $standIn = $standInPhotos[$idx % count($standInPhotos)];
                     $photoUrl = $firstImage
@@ -115,13 +114,21 @@
                                 @if ($isBooth)
                                     <div class="t-row text-sm min-h-[38px] py-2">
                                         <span class="text-[#5c5549]">Sistem Kunjungan</span>
-                                        <span class="font-medium text-[#1e1b16]">Langsung datang (Pilih frame di PC)</span>
+                                        <span class="font-medium text-[#1e1b16]">
+                                            {{ $pricePerPerson > 0 ? 'Rp ' . number_format($pricePerPerson, 0, ',', '.') . ' / orang (Walk-In)' : 'Langsung datang (Pilih frame di PC)' }}
+                                        </span>
                                     </div>
                                 @else
                                     <div class="t-row text-sm min-h-[38px] py-2">
-                                        <span class="text-[#5c5549]">Tarif Sesi ({{ $activePackages->count() }} paket)</span>
+                                        <span class="text-[#5c5549]">Tarif per Orang</span>
                                         <span class="font-semibold text-[#7b2631]">
-                                            {{ $minPrice ? 'Mulai Rp ' . number_format($minPrice, 0, ',', '.') : 'Hubungi Admin' }}
+                                            Rp {{ number_format($pricePerPerson, 0, ',', '.') }} / orang
+                                        </span>
+                                    </div>
+                                    <div class="t-row text-sm min-h-[38px] py-2">
+                                        <span class="text-[#5c5549]">Durasi &amp; Jeda Slot</span>
+                                        <span class="font-medium text-[#1e1b16]">
+                                            {{ $room->sessionDurationMenit() }} menit (jeda {{ $room->slotIntervalMenit() }} menit)
                                         </span>
                                     </div>
                                 @endif
@@ -140,7 +147,7 @@
                             <div class="grid grid-cols-[1fr_auto] gap-2.5">
                                 <a href="{{ route('studio.show', $room->id_room) }}"
                                     class="t-btn t-btn-secondary text-sm min-h-[44px] px-4">
-                                    <span>Lihat Detail &amp; Paket</span>
+                                    <span>Lihat Detail</span>
                                 </a>
                                 <a href="{{ route('booking.wizard', ['room' => $room->id_room]) }}"
                                     class="t-btn t-btn-primary text-sm min-h-[44px] px-5">

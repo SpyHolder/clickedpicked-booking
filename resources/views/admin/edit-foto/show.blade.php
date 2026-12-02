@@ -15,6 +15,11 @@
     $uploadedPhotos = $editRequest->editedPhotos ?? collect();
     $fotoFramePhotos = $uploadedPhotos->where('kategori_hasil', 'foto_frame');
     $customFramePhotos = $uploadedPhotos->where('kategori_hasil', 'custom_frame');
+    $readyPhotosCount = $uploadedPhotos->filter(fn ($p) => !empty($p->drive_file_id))->count();
+    $localPhotosCount = $uploadedPhotos->filter(fn ($p) => str_starts_with((string) ($p->drive_file_id ?? ''), 'local:'))->count();
+    $uploadingPhotosCount = $uploadedPhotos->filter(fn ($p) => empty($p->drive_file_id) && str_starts_with((string) ($p->drive_url ?? ''), 'temp:'))->count();
+    $failedPhotosCount = $uploadedPhotos->filter(fn ($p) => empty($p->drive_file_id) && str_starts_with((string) ($p->drive_url ?? ''), 'failed:'))->count();
+    $hasUploadingPhotos = $uploadingPhotosCount > 0;
 @endphp
 
 <div class="space-y-6">
@@ -62,29 +67,6 @@
                 class="rounded-md bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">
                 Buka WhatsApp Pelanggan <i class="fa-brands fa-whatsapp ml-1"></i>
             </a>
-        </div>
-    @endif
-
-    {{-- Banner Pelanggan Kembali (PRD 7.4) --}}
-    @if (!empty($returningCustomer['is_returning']))
-        <div class="rounded-lg border border-indigo-200 bg-indigo-50/70 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="text-xs font-bold text-indigo-950">
-                    <i class="fa-solid fa-star text-amber-500 mr-1"></i> Pelanggan kembali: {{ $returningCustomer['request_count'] }} request dan {{ $returningCustomer['booking_count'] }} booking sebelumnya
-                </p>
-            </div>
-            @if (!empty($returningCustomer['recent_items']))
-                <div class="mt-2.5 flex flex-wrap gap-1.5">
-                    @foreach ($returningCustomer['recent_items'] as $ri)
-                        <a href="{{ $ri['url'] }}" class="inline-flex items-center gap-1.5 rounded border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-900 hover:bg-indigo-100">
-                            <span class="font-mono font-bold">{{ $ri['kode'] }}</span>
-                            <span class="text-slate-400">·</span>
-                            <span>{{ $ri['status'] }}</span>
-                            <span class="text-slate-400">({{ $ri['tanggal']?->format('d/m/y') }})</span>
-                        </a>
-                    @endforeach
-                </div>
-            @endif
         </div>
     @endif
 
@@ -182,9 +164,39 @@
                     </span>
                 </div>
 
-                {{-- Ringkasan Frame yang Dipilih Pelanggan --}}
-                <div class="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-md border border-slate-200 bg-[#f8f7f2] p-3.5">
-                    <div>
+                {{-- Ringkasan & Preview Frame yang Dipilih Pelanggan --}}
+                <div class="mt-3 flex flex-wrap items-start gap-4 rounded-md border border-slate-200 bg-[#f8f7f2] p-3.5">
+                    @if ($editRequest->jenis_layanan !== 'custom_frame' && $editRequest->frame)
+                        @php
+                            $selectedFrame = $editRequest->frame;
+                            $framePreviewUrl = $selectedFrame->preview_path ? asset('storage/' . $selectedFrame->preview_path) : null;
+                        @endphp
+                        <div class="shrink-0">
+                            @if ($framePreviewUrl)
+                                <button type="button"
+                                    class="admin-zoom-preview-btn group relative block h-28 w-20 overflow-hidden rounded-md border border-slate-300 bg-white shadow-2xs transition hover:border-[#7b2631] cursor-pointer"
+                                    data-preview-src="{{ $framePreviewUrl }}"
+                                    data-preview-title="{{ $selectedFrame->kode_frame }} — {{ $selectedFrame->nama_frame }}"
+                                    title="Klik untuk memperbesar preview frame">
+                                    <img src="{{ $framePreviewUrl }}"
+                                        alt="Preview {{ $selectedFrame->nama_frame }}"
+                                        class="h-full w-full object-contain p-1 transition duration-200 group-hover:scale-105">
+                                    <span class="absolute bottom-1 right-1 rounded bg-[#172033]/80 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                                        <i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i>
+                                    </span>
+                                </button>
+                            @else
+                                <div class="flex h-28 w-20 flex-col items-center justify-center gap-1 rounded-md border border-slate-300 p-1.5 shadow-2xs"
+                                    style="background-color: {{ $selectedFrame->warna_aksen ?: '#172033' }}">
+                                    @for ($s = 1; $s <= min((int) $selectedFrame->jumlah_slot, 4); $s++)
+                                        <div class="w-full flex-1 rounded-[2px] bg-white/85"></div>
+                                    @endfor
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+
+                    <div class="min-w-0 flex-1">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Jenis Layanan & Frame</p>
                         @if ($editRequest->jenis_layanan === 'custom_frame')
                             <p class="mt-0.5 text-sm font-black text-[#7b2631]">
@@ -199,6 +211,25 @@
                                     Template Studio ({{ $editRequest->jumlah_slot ?? $editRequest->items->count() }} Slot)
                                 @endif
                             </p>
+                            @if ($editRequest->frame?->deskripsi)
+                                <p class="mt-1 text-xs text-slate-600">{{ $editRequest->frame->deskripsi }}</p>
+                            @endif
+                            @if (!empty($framePreviewUrl))
+                                <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                                    <button type="button"
+                                        class="admin-zoom-preview-btn inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#172033] hover:bg-slate-100 cursor-pointer"
+                                        data-preview-src="{{ $framePreviewUrl }}"
+                                        data-preview-title="{{ $editRequest->frame->kode_frame }} — {{ $editRequest->frame->nama_frame }}">
+                                        <i class="fa-solid fa-expand text-[10px]" aria-hidden="true"></i>
+                                        <span>Perbesar Preview Frame</span>
+                                    </button>
+                                    <a href="{{ $framePreviewUrl }}" target="_blank" rel="noopener noreferrer"
+                                        class="inline-flex items-center gap-1 text-[11px] font-bold text-[#7b2631] hover:underline">
+                                        <span>Buka di Tab Baru</span>
+                                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                                    </a>
+                                </div>
+                            @endif
                         @endif
                     </div>
                 </div>
@@ -206,18 +237,39 @@
                 {{-- Daftar Kode Foto per Slot --}}
                 <div class="mt-4 divide-y divide-slate-200 rounded-md border border-slate-200">
                     @foreach ($editRequest->items as $idx => $item)
-                        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5">
-                            <div class="flex items-center gap-3">
+                        @php
+                            $hasRawSource = !empty($item->drive_file_id) && !empty($editRequest->booking?->raw_drive_folder_id);
+                        @endphp
+                        <div class="flex flex-wrap items-center justify-between gap-3 p-3.5">
+                            <div class="flex items-center gap-3 min-w-0">
+                                @if ($hasRawSource)
+                                    <button type="button"
+                                        class="admin-zoom-preview-btn group relative h-14 w-14 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-100 hover:border-[#7b2631] cursor-pointer"
+                                        data-preview-src="{{ route('admin.edit-foto.item.raw-thumb', [$editRequest->id_request, $item->id_item]) }}"
+                                        data-preview-title="Slot #{{ $idx + 1 }} — {{ $item->nama_file }}"
+                                        title="Klik untuk memperbesar foto">
+                                        <img src="{{ route('admin.edit-foto.item.raw-thumb', [$editRequest->id_request, $item->id_item]) }}"
+                                            alt="{{ $item->nama_file }}"
+                                            class="h-full w-full object-cover transition group-hover:scale-105" loading="lazy">
+                                    </button>
+                                @endif
                                 <span class="inline-flex h-6 w-16 shrink-0 items-center justify-center rounded bg-[#172033] text-[11px] font-bold text-white">
                                     Slot #{{ $idx + 1 }}
                                 </span>
-                                <div>
-                                    <span class="font-mono text-sm font-black text-[#172033]">{{ $item->nama_file }}</span>
+                                <div class="min-w-0">
+                                    <span class="block truncate font-mono text-sm font-black text-[#172033]">{{ $item->nama_file }}</span>
                                     @if ($item->instruksi_edit)
                                         <p class="text-xs text-slate-600">Instruksi: {{ $item->instruksi_edit }}</p>
                                     @endif
                                 </div>
                             </div>
+
+                            @if ($hasRawSource)
+                                <a href="{{ route('admin.edit-foto.item.download', [$editRequest->id_request, $item->id_item]) }}"
+                                    class="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#172033] hover:bg-slate-50">
+                                    <i class="fa-solid fa-download mr-1 text-[11px]" aria-hidden="true"></i> Unduh Asli
+                                </a>
+                            @endif
                         </div>
                     @endforeach
                 </div>
@@ -236,13 +288,98 @@
                     <div>
                         <h2 class="text-xs font-bold uppercase tracking-wider text-[#7b2631]">Upload Hasil Edit (Foto + Frame / Custom Frame)</h2>
                         <p class="mt-0.5 text-xs text-slate-500">
-                            Unggah file hasil penggabungan Foto + Frame maupun desain Custom Frame untuk pelanggan ini.
+                            @if ($driveConfigured ?? false)
+                                Foto yang diunggah akan otomatis dimasukkan ke subfolder pelanggan di Google Drive studio.
+                            @else
+                                Google Drive belum dihubungkan — file sementara tersimpan di server lokal. <a href="{{ route('admin.settings.edit') }}#google-drive-integration" class="font-bold text-[#7b2631] underline">Hubungkan Google Drive</a>
+                            @endif
                         </p>
                     </div>
-                    <span class="status-badge border border-slate-200 bg-slate-100 text-[#172033]">
-                        {{ $uploadedPhotos->count() }} File Terunggah
-                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($driveConfigured ?? false)
+                            <span class="status-badge border border-emerald-200 bg-emerald-50 text-emerald-700">
+                                <i class="fa-brands fa-google-drive mr-1" aria-hidden="true"></i> Drive Aktif
+                            </span>
+                        @endif
+                        <span class="status-badge border border-slate-200 bg-slate-100 text-[#172033]">
+                            {{ $uploadedPhotos->count() }} File Terunggah
+                        </span>
+                    </div>
                 </div>
+
+                @if (!($driveConfigured ?? false))
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold">
+                                <i class="fa-solid fa-triangle-exclamation mr-1.5 text-amber-700" aria-hidden="true"></i>
+                                Google Drive Belum Dihubungkan (OAuth 2.0)
+                            </p>
+                            <p class="mt-0.5 text-[11px] leading-relaxed text-amber-900">
+                                Foto yang diunggah saat ini hanya tersimpan di penyimpanan lokal server dan tautan pelanggan akan mengarah ke halaman cek status (<code>/edit-foto/status/...</code>), bukan ke Google Drive.
+                            </p>
+                        </div>
+                        <a href="{{ route('admin.settings.edit') }}#google-drive-integration"
+                            class="shrink-0 rounded-md bg-[#7b2631] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#9c2e3c]">
+                            <i class="fa-brands fa-google-drive mr-1.5" aria-hidden="true"></i> Hubungkan Google Drive
+                        </a>
+                    </div>
+                @elseif ($localPhotosCount > 0)
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold">
+                                <i class="fa-brands fa-google-drive mr-1.5 text-sky-700" aria-hidden="true"></i>
+                                {{ $localPhotosCount }} Foto Masih Tersimpan Lokal di Server
+                            </p>
+                            <p class="mt-0.5 text-[11px] text-sky-900">
+                                Google Drive kini sudah terhubung. Pindahkan foto lokal di request ini ke folder Google Drive pelanggan agar tautan WhatsApp langsung mengarah ke Drive.
+                            </p>
+                        </div>
+                        <form method="POST" action="{{ route('admin.edit-foto.sync-drive', $editRequest->id_request) }}">
+                            @csrf
+                            <button type="submit"
+                                class="shrink-0 rounded-md bg-[#172033] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#7b2631] cursor-pointer">
+                                <i class="fa-solid fa-cloud-arrow-up mr-1.5" aria-hidden="true"></i> Kirim {{ $localPhotosCount }} Foto ke Google Drive
+                            </button>
+                        </form>
+                    </div>
+                @endif
+
+                @if (!empty($editRequest->drive_folder_url))
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold text-emerald-950">
+                                <i class="fa-brands fa-google-drive mr-1.5 text-emerald-700" aria-hidden="true"></i>
+                                {{ str_starts_with((string) $editRequest->drive_folder_id, 'local-folder:') ? 'Tautan Galeri Pelanggan' : 'Folder Google Drive Pelanggan Tersedia' }}
+                            </p>
+                            <p class="mt-0.5 truncate font-mono text-[11px] text-emerald-800" id="drive-folder-url-text">{{ $editRequest->drive_folder_url }}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="copy-drive-folder-btn"
+                                class="rounded border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer">
+                                <i class="fa-regular fa-copy mr-1" aria-hidden="true"></i>
+                                <span id="copy-drive-folder-label">Salin Link</span>
+                            </button>
+                            <a href="{{ $editRequest->drive_folder_url }}" target="_blank" rel="noopener noreferrer"
+                                class="rounded bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800">
+                                Buka Folder <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-[10px]" aria-hidden="true"></i>
+                            </a>
+                        </div>
+                    </div>
+                @endif
+
+                @if ($hasUploadingPhotos)
+                    <div id="drive-uploading-banner" class="mt-4 flex items-center justify-between gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-spinner fa-spin text-sky-700" aria-hidden="true"></i>
+                            <div>
+                                <p class="font-bold">{{ $uploadingPhotosCount }} foto sedang diunggah ke Google Drive di latar belakang...</p>
+                                <p id="drive-poll-timeout-hint" class="hidden text-[11px] text-amber-800">
+                                    Proses memakan waktu lebih lama dari biasanya. Pastikan <code>php artisan queue:work</code> aktif, lalu muat ulang halaman.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                @endif
 
                 @if (in_array($st, ['diproses', 'selesai', 'dikirim'], true))
                     {{-- Form Upload File Hasil Edit --}}
@@ -319,14 +456,64 @@
                         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Galeri Hasil Edit yang Sudah Terunggah</h3>
                         <div class="grid gap-3 sm:grid-cols-2">
                             @foreach ($uploadedPhotos as $photo)
-                                <div class="flex flex-col justify-between rounded-md border border-slate-200 bg-white p-3">
+                                @php
+                                    $pFileId = (string) ($photo->drive_file_id ?? '');
+                                    $pUrl = (string) ($photo->drive_url ?? '');
+                                    $pState = match (true) {
+                                        $pFileId !== '' && !str_starts_with($pFileId, 'local:') => 'drive',
+                                        str_starts_with($pFileId, 'local:') => 'local',
+                                        str_starts_with($pUrl, 'failed:') => 'failed',
+                                        str_starts_with($pUrl, 'temp:') => 'uploading',
+                                        default => 'unknown',
+                                    };
+                                @endphp
+                                <div class="flex flex-col justify-between rounded-md border {{ $pState === 'failed' ? 'border-red-200 bg-red-50/30' : 'border-slate-200 bg-white' }} p-3">
                                     <div>
                                         <div class="relative aspect-4/3 w-full overflow-hidden rounded border border-slate-100 bg-slate-100">
-                                            <img src="{{ $photo->drive_url }}" alt="{{ $photo->nama_file }}"
-                                                class="h-full w-full object-contain">
+                                            @if ($pState === 'drive')
+                                                <img src="https://drive.google.com/thumbnail?id={{ $pFileId }}&sz=w600" alt="{{ $photo->nama_file }}"
+                                                    class="h-full w-full object-contain"
+                                                    onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');">
+                                                <div class="hidden flex h-full w-full flex-col items-center justify-center gap-1.5 bg-emerald-50/70 text-emerald-800">
+                                                    <i class="fa-brands fa-google-drive text-2xl" aria-hidden="true"></i>
+                                                    <span class="text-[11px] font-bold">Tersimpan di Google Drive</span>
+                                                </div>
+                                            @elseif ($pState === 'local')
+                                                <img src="{{ $photo->drive_url }}" alt="{{ $photo->nama_file }}"
+                                                    class="h-full w-full object-contain">
+                                            @elseif ($pState === 'uploading')
+                                                <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-sky-50/70 text-sky-800">
+                                                    <i class="fa-solid fa-spinner fa-spin text-2xl" aria-hidden="true"></i>
+                                                    <span class="text-[11px] font-bold">Mengunggah ke Google Drive...</span>
+                                                </div>
+                                            @elseif ($pState === 'failed')
+                                                <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-red-50 text-red-700">
+                                                    <i class="fa-solid fa-triangle-exclamation text-2xl" aria-hidden="true"></i>
+                                                    <span class="text-[11px] font-bold">Gagal Mengunggah</span>
+                                                </div>
+                                            @endif
+
                                             <span class="absolute left-2 top-2 rounded px-2 py-0.5 text-[10px] font-bold {{ $photo->kategori_hasil === 'custom_frame' ? 'bg-[#7b2631] text-white' : 'bg-[#172033] text-white' }}">
                                                 {{ $photo->kategori_hasil === 'custom_frame' ? 'Custom Frame' : 'Foto + Frame' }}
                                             </span>
+
+                                            @if ($pState === 'drive')
+                                                <span class="absolute right-2 top-2 rounded bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    <i class="fa-brands fa-google-drive mr-0.5" aria-hidden="true"></i> Drive
+                                                </span>
+                                            @elseif ($pState === 'local')
+                                                <span class="absolute right-2 top-2 rounded bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    <i class="fa-solid fa-hard-drive mr-0.5" aria-hidden="true"></i> Lokal
+                                                </span>
+                                            @elseif ($pState === 'uploading')
+                                                <span class="absolute right-2 top-2 rounded bg-sky-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    Antrean
+                                                </span>
+                                            @elseif ($pState === 'failed')
+                                                <span class="absolute right-2 top-2 rounded bg-red-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    Gagal
+                                                </span>
+                                            @endif
                                         </div>
                                         <p class="mt-2 truncate font-mono text-xs font-bold text-[#172033]" title="{{ $photo->nama_file }}">
                                             {{ $photo->nama_file }}
@@ -339,16 +526,30 @@
                                         </p>
                                     </div>
                                     <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                                        <a href="{{ $photo->drive_url }}" target="_blank"
-                                            class="text-xs font-bold text-[#163b71] hover:underline">
-                                            Lihat / Unduh <i class="fa-solid fa-arrow-up-right-from-square ml-0.5 text-[10px]"></i>
-                                        </a>
+                                        @if (in_array($pState, ['drive', 'local'], true))
+                                            <a href="{{ $photo->drive_url }}" target="_blank" rel="noopener noreferrer"
+                                                class="text-xs font-bold text-[#163b71] hover:underline">
+                                                Lihat / Unduh <i class="fa-solid fa-arrow-up-right-from-square ml-0.5 text-[10px]" aria-hidden="true"></i>
+                                            </a>
+                                        @elseif ($pState === 'failed' && in_array($st, ['diproses', 'selesai', 'dikirim'], true))
+                                            <form method="POST" action="{{ route('admin.edit-foto.photo.retry', [$editRequest->id_request, $photo->id_photo]) }}">
+                                                @csrf
+                                                <button type="submit" class="text-xs font-bold text-[#7b2631] hover:underline cursor-pointer">
+                                                    <i class="fa-solid fa-rotate-right mr-1" aria-hidden="true"></i> Coba Lagi
+                                                </button>
+                                            </form>
+                                        @elseif ($pState === 'uploading')
+                                            <span class="text-[11px] font-semibold text-sky-700">Memproses ke Drive...</span>
+                                        @else
+                                            <span class="text-[11px] text-slate-400">—</span>
+                                        @endif
+
                                         @if (in_array($st, ['diproses', 'selesai', 'dikirim'], true))
                                             <form method="POST" action="{{ route('admin.edit-foto.photo.destroy', [$editRequest->id_request, $photo->id_photo]) }}"
                                                 onsubmit="return confirm('Hapus file hasil edit ini?');">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="text-xs font-bold text-red-600 hover:underline">
+                                                <button type="submit" class="text-xs font-bold text-red-600 hover:underline cursor-pointer">
                                                     Hapus
                                                 </button>
                                             </form>
@@ -414,7 +615,7 @@
                         <form method="POST" action="{{ route('admin.edit-foto.complete', $editRequest->id_request) }}">
                             @csrf
                             <button type="submit"
-                                @disabled($uploadedPhotos->isEmpty() && empty($editRequest->drive_folder_url))
+                                @disabled($readyPhotosCount < 1 && empty($editRequest->drive_folder_url))
                                 class="w-full rounded-md bg-teal-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">
                                 <i class="fa-solid fa-check mr-1"></i> Tandai Selesai Edit
                             </button>
@@ -481,5 +682,104 @@
             </div>
         </div>
     </div>
+
+    {{-- Modal Zoom Preview Frame & Foto Slot --}}
+    <div id="admin-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#172033]/80 p-4 backdrop-blur-xs">
+        <div class="relative w-full max-w-2xl overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+                <h3 id="admin-preview-modal-title" class="text-sm font-black text-[#172033]">Preview</h3>
+                <button type="button" id="admin-preview-modal-close"
+                    class="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    aria-label="Tutup preview">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="flex max-h-[75vh] items-center justify-center bg-slate-100 p-4">
+                <img id="admin-preview-modal-img" src="" alt="Preview" class="max-h-[68vh] w-auto rounded object-contain">
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const modal = document.getElementById('admin-preview-modal');
+    const modalImg = document.getElementById('admin-preview-modal-img');
+    const modalTitle = document.getElementById('admin-preview-modal-title');
+    const closeBtn = document.getElementById('admin-preview-modal-close');
+
+    function closePreviewModal() {
+        modal?.classList.add('hidden');
+        modal?.classList.remove('flex');
+    }
+
+    document.querySelectorAll('.admin-zoom-preview-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const src = this.getAttribute('data-preview-src');
+            const title = this.getAttribute('data-preview-title') || 'Preview';
+            if (!modal || !modalImg || !src) return;
+            modalImg.src = src;
+            if (modalTitle) modalTitle.textContent = title;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+    });
+
+    closeBtn?.addEventListener('click', closePreviewModal);
+    modal?.addEventListener('click', function (e) {
+        if (e.target === modal) closePreviewModal();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+            closePreviewModal();
+        }
+    });
+})();
+
+document.getElementById('copy-drive-folder-btn')?.addEventListener('click', function () {
+    const urlText = document.getElementById('drive-folder-url-text')?.textContent?.trim();
+    const label = document.getElementById('copy-drive-folder-label');
+    if (!urlText || !navigator.clipboard) return;
+
+    navigator.clipboard.writeText(urlText).then(() => {
+        if (!label) return;
+        label.textContent = 'Tersalin';
+        setTimeout(() => { label.textContent = 'Salin Link'; }, 1800);
+    });
+});
+
+@if ($hasUploadingPhotos)
+(function () {
+    const statusUrl = @json(route('admin.edit-foto.status', $editRequest->id_request));
+    let attempts = 0;
+    const maxAttempts = 40;
+
+    const timer = setInterval(async () => {
+        attempts++;
+        try {
+            const res = await fetch(statusUrl, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data.has_pending) {
+                clearInterval(timer);
+                window.location.reload();
+                return;
+            }
+        } catch (err) {
+            // Abaikan error jaringan sementara saat polling
+        }
+
+        if (attempts >= maxAttempts) {
+            clearInterval(timer);
+            document.getElementById('drive-poll-timeout-hint')?.classList.remove('hidden');
+        }
+    }, 3000);
+})();
+@endif
+</script>
+@endpush

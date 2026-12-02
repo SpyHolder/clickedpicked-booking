@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminFrameController;
+use App\Http\Controllers\AdminSettingController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\BookingController;
@@ -21,32 +22,38 @@ Route::get('/studio/{room}', [RoomController::class, 'show'])->name('studio.show
 
 // Booking Wizard (PRD 8.1)
 Route::get('/booking', [BookingController::class, 'showWizard'])->name('booking.wizard');
-Route::post('/booking/step-1', [BookingController::class, 'processStep1'])->name('booking.step1');
+Route::post('/booking/step-1', [BookingController::class, 'processStep1'])->middleware('throttle:booking')->name('booking.step1');
 Route::get('/booking/slots', [BookingController::class, 'getAvailableSlots'])->name('booking.slots');
 Route::get('/booking/step-2', [BookingController::class, 'showStep2'])->name('booking.step2');
-Route::post('/booking/step-2', [BookingController::class, 'processStep2'])->name('booking.step2.process');
+Route::post('/booking/step-2', [BookingController::class, 'processStep2'])->middleware('throttle:booking')->name('booking.step2.process');
 Route::get('/booking/{kode}/payment', [BookingController::class, 'showPayment'])->name('booking.payment');
 Route::post('/booking/{kode}/payment', [PaymentController::class, 'uploadProof'])->name('booking.payment.upload');
 Route::get('/booking/{kode}/done', [BookingController::class, 'showConfirmation'])->name('booking.done');
 Route::get('/booking/{kode}', [BookingController::class, 'showStatus'])->name('booking.status');
 
-// Cek status (PRD 8.1: /cek-status → satu kolom kode, mengarah ke status booking atau edit)
+// Cek status (PRD 8.1: /cek-status -> satu kolom kode, mengarah ke status booking atau edit)
 Route::get('/check-status', [BookingController::class, 'showCheckStatus'])->name('check-status');
-Route::post('/check-status', [BookingController::class, 'processCheckStatus'])->name('check-status.process');
+Route::post('/check-status', [BookingController::class, 'processCheckStatus'])->middleware('throttle:check-status')->name('check-status.process');
 
-// Payment re-upload bukti (Keputusan #2: payment lama → failed, buat baru)
+// Payment re-upload bukti (Keputusan #2: payment lama -> failed, buat baru)
 Route::post('/booking/{kode}/payment/reupload', [PaymentController::class, 'reuploadProof'])->name('booking.payment.reupload');
 
 // Edit foto dari QR (PRD 8.1)
+Route::get('/edit-foto/raw-thumb/{booking}/{fileId}', [PhotoEditController::class, 'streamRawThumbnail'])
+    ->whereNumber('booking')
+    ->where('fileId', '[A-Za-z0-9_-]+')
+    ->middleware('signed')
+    ->name('edit-foto.raw-thumb');
 Route::get('/edit-foto/sukses/{kode}', [PhotoEditController::class, 'showSuccess'])->name('edit-foto.success');
 Route::get('/edit-foto/status/{kode}', [PhotoEditController::class, 'showPublicStatus'])->name('edit-foto.status');
+Route::get('/edit-foto/{room}/raw-photos', [PhotoEditController::class, 'refreshRawPhotos'])->whereNumber('room')->name('edit-foto.raw-photos');
 Route::get('/edit-foto/{room}', [PhotoEditController::class, 'showPublicForm'])->whereNumber('room')->name('edit-foto.form');
-Route::post('/edit-foto/{room}', [PhotoEditController::class, 'storePublicRequest'])->whereNumber('room')->name('edit-foto.store');
+Route::post('/edit-foto/{room}', [PhotoEditController::class, 'storePublicRequest'])->whereNumber('room')->middleware('throttle:edit-foto')->name('edit-foto.store');
 
 // ==================== ADMIN AUTH ====================
 
 Route::get('/admin/login', [AuthController::class, 'showLogin'])->name('admin.login');
-Route::post('/admin/login', [AuthController::class, 'login'])->name('admin.login.process');
+Route::post('/admin/login', [AuthController::class, 'login'])->middleware('throttle:admin-login')->name('admin.login.process');
 Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.logout');
 
 // ==================== ADMIN ROUTES (Protected) ====================
@@ -66,17 +73,22 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::put('/studio/{room}', [RoomController::class, 'update'])->name('studio.update');
     Route::patch('/studio/{room}/status', [RoomController::class, 'toggleStatus'])->name('studio.status');
 
-    // Paket per studio — hanya toggle is_active (PRD 8.2)
-    Route::get('/studio/{room}/packages', [RoomController::class, 'showPackages'])->name('studio.packages');
-    Route::post('/studio/{room}/packages', [RoomController::class, 'storePackage'])->name('studio.packages.store');
-    Route::put('/studio/{room}/packages/{package}', [RoomController::class, 'updatePackage'])->name('studio.packages.update');
-
     // Gambar studio (PRD 8.2)
     Route::post('/studio/{room}/images', [RoomController::class, 'uploadImage'])->name('studio.images.store');
     Route::delete('/studio/{room}/images/{image}', [RoomController::class, 'deleteImage'])->name('studio.images.destroy');
 
     // QR studio (PRD 8.2)
     Route::get('/studio/{room}/qr', [RoomController::class, 'showQr'])->name('studio.qr');
+    Route::get('/studio/{room}/qr/download', [RoomController::class, 'downloadQr'])->name('studio.qr.download');
+
+    // Pengaturan studio (QRIS, template WhatsApp & koneksi Google Drive)
+    Route::get('/pengaturan', [AdminSettingController::class, 'edit'])->name('settings.edit');
+    Route::put('/pengaturan', [AdminSettingController::class, 'update'])->name('settings.update');
+    Route::get('/pengaturan/google-drive/connect', [AdminSettingController::class, 'connectGoogleDrive'])->name('settings.google-drive.connect');
+    Route::get('/pengaturan/google-drive/callback', [AdminSettingController::class, 'googleDriveCallback'])->name('settings.google-drive.callback');
+    Route::patch('/pengaturan/google-drive/edited-folder', [AdminSettingController::class, 'updateEditedFolder'])->name('settings.google-drive.edited-folder');
+    Route::patch('/pengaturan/google-drive/raw-folder', [AdminSettingController::class, 'updateRawFolder'])->name('settings.google-drive.raw-folder');
+    Route::delete('/pengaturan/google-drive', [AdminSettingController::class, 'disconnectGoogleDrive'])->name('settings.google-drive.disconnect');
 
     // Katalog Frame (untuk Photo Studio Room 2 & Room 3 Batu Lima)
     Route::get('/frames', [AdminFrameController::class, 'index'])->name('frames.index');
@@ -89,6 +101,7 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::get('/booking', [BookingController::class, 'adminIndex'])->name('booking.index');
     Route::get('/booking/{booking}', [BookingController::class, 'adminShow'])->name('booking.show');
     Route::patch('/booking/{booking}/status', [BookingController::class, 'updateStatus'])->name('booking.status');
+    Route::post('/booking/{booking}/raw-folder', [BookingController::class, 'createRawFolder'])->whereNumber('booking')->name('booking.raw-folder');
 
     // Payment verification (PRD 8.2)
     Route::get('/payment/{payment}/proof', [PaymentController::class, 'showProof'])->name('payment.proof');
@@ -105,7 +118,12 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::post('/edit-foto/{editRequest}/reject', [PhotoEditController::class, 'reject'])->whereNumber('editRequest')->name('edit-foto.reject');
     Route::post('/edit-foto/{editRequest}/claim', [PhotoEditController::class, 'claim'])->whereNumber('editRequest')->name('edit-foto.claim');
     Route::post('/edit-foto/{editRequest}/upload', [PhotoEditController::class, 'uploadPhotos'])->whereNumber('editRequest')->name('edit-foto.upload');
+    Route::get('/edit-foto/{editRequest}/items/{item}/raw-thumb', [PhotoEditController::class, 'streamAdminRawItemThumb'])->whereNumber(['editRequest', 'item'])->name('edit-foto.item.raw-thumb');
+    Route::get('/edit-foto/{editRequest}/items/{item}/download', [PhotoEditController::class, 'downloadAdminRawItem'])->whereNumber(['editRequest', 'item'])->name('edit-foto.item.download');
+    Route::post('/edit-foto/{editRequest}/sync-drive', [PhotoEditController::class, 'syncToDrive'])->whereNumber('editRequest')->name('edit-foto.sync-drive');
+    Route::post('/edit-foto/{editRequest}/photos/{photo}/retry', [PhotoEditController::class, 'retryUpload'])->whereNumber(['editRequest', 'photo'])->name('edit-foto.photo.retry');
     Route::delete('/edit-foto/{editRequest}/photos/{photo}', [PhotoEditController::class, 'deletePhoto'])->whereNumber(['editRequest', 'photo'])->name('edit-foto.photo.destroy');
+    Route::get('/edit-foto/{editRequest}/status', [PhotoEditController::class, 'adminStatus'])->whereNumber('editRequest')->name('edit-foto.status');
     Route::post('/edit-foto/{editRequest}/drive-link', [PhotoEditController::class, 'updateDriveLink'])->whereNumber('editRequest')->name('edit-foto.drive-link');
     Route::post('/edit-foto/{editRequest}/complete', [PhotoEditController::class, 'complete'])->whereNumber('editRequest')->name('edit-foto.complete');
     Route::post('/edit-foto/{editRequest}/send-wa', [PhotoEditController::class, 'sendWhatsApp'])->whereNumber('editRequest')->name('edit-foto.send-wa');

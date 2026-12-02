@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\DriveStorage;
 use App\Enums\RoomStatus;
 use App\Http\Requests\AdminEditFotoRequest;
 use App\Http\Requests\PublicEditFotoRequest;
 use App\Models\Booking;
+use App\Models\BookingDetail;
+use App\Models\EditRequestItem;
 use App\Models\Frame;
 use App\Models\PhotoEditRequest;
 use App\Models\Room;
@@ -15,7 +18,10 @@ use App\Utils\PhoneNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 
 class PhotoEditController extends Controller
@@ -42,11 +48,165 @@ class PhotoEditController extends Controller
             ->orderBy('kode_frame')
             ->get();
 
+        $prefillBooking = $roomModel->status === RoomStatus::AKTIF
+            ? $this->photoEditService->findCurrentSessionForQrPrefill($roomModel)
+            : null;
+
+        $hasRawFolder = !empty($prefillBooking?->booking?->raw_drive_folder_id);
+        $rawPhotos = $this->buildSignedRawPhotos($prefillBooking);
+
         return view('edit-foto.form', [
             'room' => $roomModel,
             'frames' => $frames,
             'isInactive' => $roomModel->status !== RoomStatus::AKTIF,
+            'prefillBooking' => $prefillBooking,
+            'hasRawFolder' => $hasRawFolder,
+            'rawPhotos' => $rawPhotos,
         ]);
+    }
+
+    /**
+     * Endpoint JSON untuk memuat ulang daftar thumbnail foto mentah sesi aktif di halaman QR.
+     */
+    public function refreshRawPhotos(int $room): JsonResponse
+    {
+        $roomModel = Room::find($room);
+        if (!$roomModel || $roomModel->status !== RoomStatus::AKTIF) {
+            return response()->json(['success' => false, 'photos' => []], 404);
+        }
+
+        $prefillBooking = $this->photoEditService->findCurrentSessionForQrPrefill($roomModel);
+        $hasRawFolder = !empty($prefillBooking?->booking?->raw_drive_folder_id);
+
+        return response()->json([
+            'success' => true,
+            'has_session' => $prefillBooking !== null,
+            'has_raw_folder' => $hasRawFolder,
+            'photos' => $this->buildSignedRawPhotos($prefillBooking, forceRefresh: true),
+        ]);
+    }
+
+    /**
+     * Proxy thumbnail foto mentah dari folder private Google Drive memakai Signed URL.
+     */
+    public function streamRawThumbnail(int $booking, string $fileId): Response
+    {
+        $bookingModel = Booking::find($booking);
+        $rawFolderId = (string) ($bookingModel?->raw_drive_folder_id ?? '');
+
+        if ($rawFolderId === '') {
+            abort(404);
+        }
+
+        $drive = app(DriveStorage::class);
+        $image = $drive->fetchImageThumbnail($fileId, $rawFolderId);
+
+        if (!$image) {
+            abort(404);
+        }
+
+        return response($image['body'], 200, [
+            'Content-Type' => $image['content_type'],
+            'Cache-Control' => 'private, max-age=1800',
+        ]);
+    }
+
+    /**
+     * Proxy thumbnail foto mentah pilihan pelanggan untuk Admin Editor.
+     */
+    public function streamAdminRawItemThumb(int $editRequest, int $item): Response
+    {
+        [$itemModel, $rawFolderId] = $this->resolveAdminRawItem($editRequest, $item);
+
+        $image = app(DriveStorage::class)->fetchImageThumbnail((string) $itemModel->drive_file_id, $rawFolderId);
+        if (!$image) {
+            abort(404);
+        }
+
+        return response($image['body'], 200, [
+            'Content-Type' => $image['content_type'],
+            'Cache-Control' => 'private, max-age=1800',
+        ]);
+    }
+
+    /**
+     * Unduh file gambar asli dari folder raw untuk Admin Editor.
+     */
+    public function downloadAdminRawItem(int $editRequest, int $item): Response
+    {
+        [$itemModel, $rawFolderId] = $this->resolveAdminRawItem($editRequest, $item);
+
+        $file = app(DriveStorage::class)->downloadFolderFile((string) $itemModel->drive_file_id, $rawFolderId);
+        if (!$file) {
+            abort(404, 'File foto mentah tidak ditemukan di Google Drive.');
+        }
+
+        $safeDownloadName = str_replace(['"', "\r", "\n"], '_', $file['name']);
+
+        return response($file['body'], 200, [
+            'Content-Type' => $file['content_type'],
+            'Content-Disposition' => 'attachment; filename="' . $safeDownloadName . '"',
+        ]);
+    }
+
+    /**
+     * @return list<array{id: string, name: string, thumb_url: string}>
+     */
+    private function buildSignedRawPhotos(?BookingDetail $prefillDetail, bool $forceRefresh = false): array
+    {
+        $booking = $prefillDetail?->booking;
+        $rawFolderId = (string) ($booking?->raw_drive_folder_id ?? '');
+        if (!$booking || $rawFolderId === '') {
+            return [];
+        }
+
+        $drive = app(DriveStorage::class);
+        if (!$drive->isConfigured()) {
+            return [];
+        }
+
+        try {
+            $files = $drive->listFolderImages($rawFolderId, $forceRefresh);
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengambil daftar foto mentah dari Google Drive.', [
+                'id_booking' => $booking->id_booking,
+                'raw_folder_id' => $rawFolderId,
+                'error' => $e->getMessage(),
+            ]);
+            return [];
+        }
+
+        $expiresAt = now()->addMinutes(90);
+
+        return array_map(static function (array $file) use ($booking, $expiresAt) {
+            return [
+                'id' => $file['id'],
+                'name' => $file['name'],
+                'thumb_url' => URL::temporarySignedRoute('edit-foto.raw-thumb', $expiresAt, [
+                    'booking' => $booking->id_booking,
+                    'fileId' => $file['id'],
+                ]),
+            ];
+        }, $files);
+    }
+
+    /**
+     * @return array{0: EditRequestItem, 1: string}
+     */
+    private function resolveAdminRawItem(int $editRequest, int $item): array
+    {
+        $model = PhotoEditRequest::with('booking')->find($editRequest);
+        $rawFolderId = (string) ($model?->booking?->raw_drive_folder_id ?? '');
+
+        $itemModel = EditRequestItem::where('id_request', $editRequest)
+            ->where('id_item', $item)
+            ->first();
+
+        if (!$itemModel || empty($itemModel->drive_file_id) || $rawFolderId === '') {
+            abort(404);
+        }
+
+        return [$itemModel, $rawFolderId];
     }
 
     /**
@@ -179,7 +339,7 @@ class PhotoEditController extends Controller
             'room',
             'frame',
             'booking',
-            'detail.package',
+            'detail',
             'items',
             'editedPhotos.item',
             'statusLogs' => fn ($q) => $q->with('admin')->orderByDesc('changed_at'),
@@ -192,12 +352,6 @@ class PhotoEditController extends Controller
         if (!$model) {
             abort(404, 'Request edit foto tidak ditemukan');
         }
-
-        $returningCustomer = $this->photoEditService->getReturningCustomerInfo(
-            $model->nomor_wa,
-            $model->id_request,
-            $model->id_booking
-        );
 
         $waTemplate = Setting::getValue(
             'wa_template_edit_delivery',
@@ -214,8 +368,8 @@ class PhotoEditController extends Controller
 
         return view('admin.edit-foto.show', [
             'editRequest' => $model,
-            'returningCustomer' => $returningCustomer,
             'defaultWaMessage' => $defaultWaMessage,
+            'driveConfigured' => app(DriveStorage::class)->isConfigured(),
         ]);
     }
 
@@ -327,6 +481,74 @@ class PhotoEditController extends Controller
         );
 
         return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * Ulangi unggahan foto ke Google Drive yang gagal atau tertunda.
+     */
+    public function retryUpload(int $editRequest, int $photo): RedirectResponse
+    {
+        $model = PhotoEditRequest::find($editRequest);
+        if (!$model) {
+            return back()->with('error', 'Request tidak ditemukan.');
+        }
+
+        $result = $this->photoEditService->retryPhotoUpload($model, $photo);
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * Pindahkan foto yang sebelumnya tersimpan lokal ke Google Drive.
+     */
+    public function syncToDrive(int $editRequest): RedirectResponse
+    {
+        $model = PhotoEditRequest::find($editRequest);
+        if (!$model) {
+            return back()->with('error', 'Request tidak ditemukan.');
+        }
+
+        $result = $this->photoEditService->syncLocalPhotosToDrive($model);
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * Kembalikan status unggahan foto edit dalam JSON untuk live polling panel admin.
+     */
+    public function adminStatus(int $editRequest): JsonResponse
+    {
+        $model = PhotoEditRequest::with('editedPhotos')->find($editRequest);
+        if (!$model) {
+            return response()->json(['error' => 'Request tidak ditemukan.'], 404);
+        }
+
+        $photos = $model->editedPhotos->map(function ($photo) {
+            $fileId = (string) ($photo->drive_file_id ?? '');
+            $url = (string) ($photo->drive_url ?? '');
+
+            $state = match (true) {
+                $fileId !== '' && !str_starts_with($fileId, 'local:') => 'drive',
+                str_starts_with($fileId, 'local:') => 'local',
+                str_starts_with($url, 'failed:') => 'failed',
+                str_starts_with($url, 'temp:') => 'uploading',
+                default => 'unknown',
+            };
+
+            return [
+                'id_photo' => $photo->id_photo,
+                'nama_file' => $photo->nama_file,
+                'state' => $state,
+                'drive_file_id' => $photo->drive_file_id,
+                'drive_url' => $photo->drive_url,
+                'uploaded_at' => $photo->uploaded_at?->format('d M Y, H:i'),
+            ];
+        })->values();
+
+        return response()->json([
+            'status_edit' => $model->status_edit->value,
+            'drive_folder_url' => $model->drive_folder_url,
+            'has_pending' => $photos->contains('state', 'uploading'),
+            'photos' => $photos,
+        ]);
     }
 
     /**

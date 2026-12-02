@@ -29,6 +29,9 @@ class RoomRequest extends FormRequest
             'jenis_room' => 'required|string|max:50',
             'deskripsi' => 'nullable|string',
             'kapasitas' => 'required|integer|min:1',
+            'harga_per_orang' => 'nullable|numeric|min:0',
+            'durasi_menit' => 'nullable|integer|min:1|max:240',
+            'jeda_booking_menit' => 'nullable|integer|min:1|max:240',
         ];
     }
 
@@ -43,6 +46,14 @@ class RoomRequest extends FormRequest
             'kapasitas.required' => 'Kapasitas maksimal wajib diisi',
             'kapasitas.integer' => 'Kapasitas harus berupa angka',
             'kapasitas.min' => 'Kapasitas minimal 1 orang',
+            'harga_per_orang.numeric' => 'Tarif per orang harus berupa angka',
+            'harga_per_orang.min' => 'Tarif per orang tidak boleh negatif',
+            'durasi_menit.integer' => 'Durasi sesi foto harus berupa angka menit',
+            'durasi_menit.min' => 'Durasi sesi foto minimal 1 menit',
+            'durasi_menit.max' => 'Durasi sesi foto maksimal 240 menit',
+            'jeda_booking_menit.integer' => 'Jeda booking harus berupa angka menit',
+            'jeda_booking_menit.min' => 'Jeda booking minimal 1 menit',
+            'jeda_booking_menit.max' => 'Jeda booking maksimal 240 menit',
         ];
     }
 }

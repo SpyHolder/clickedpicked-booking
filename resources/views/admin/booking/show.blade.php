@@ -64,31 +64,120 @@
                                 </span>
                             </div>
                             <p class="mt-1 text-xs text-slate-600">
-                                Paket: {{ $detail->package->tipe_harga ?? '-' }} ({{ $detail->package->durasi_menit ?? '-' }} menit)
+                                @if ($detail->harga_satuan !== null)
+                                    Tarif: {{ $detail->jumlah_orang }} orang × Rp {{ number_format($detail->harga_satuan, 0, ',', '.') }} = <strong class="text-[#172033]">Rp {{ number_format($detail->harga, 0, ',', '.') }}</strong>
+                                @else
+                                    Total Sesi: Rp {{ number_format($detail->harga, 0, ',', '.') }}
+                                @endif
                             </p>
                             <p class="mt-1 text-xs font-bold text-[#172033]">
-                                {{ $detail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ $detail->jam_mulai }} – {{ $detail->jam_selesai }} WIB
+                                {{ $detail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $detail->jam_mulai, 0, 5) }} – {{ substr((string) $detail->jam_selesai, 0, 5) }} WIB
+                                @if ($detail->jam_blok_selesai && substr((string) $detail->jam_blok_selesai, 0, 5) !== substr((string) $detail->jam_selesai, 0, 5))
+                                    <span class="font-normal text-slate-500">(blok s/d {{ substr((string) $detail->jam_blok_selesai, 0, 5) }} WIB)</span>
+                                @endif
                             </p>
                         </div>
                     @endforeach
                 </div>
 
-                <form method="POST" action="{{ route('admin.booking.status', $booking->id_booking) }}"
-                    class="mt-5 border-t border-slate-100 pt-4">
-                    @csrf
-                    @method('PATCH')
-                    <label class="field-label text-xs">Ubah Status Booking Manual</label>
-                    <div class="flex gap-2">
-                        <select class="field-input text-sm" name="status">
-                            <option value="confirmed" @selected($bStatus === 'confirmed')>Dikonfirmasi (Confirmed)</option>
-                            <option value="done" @selected($bStatus === 'done')>Selesai (Done)</option>
-                            <option value="cancelled" @selected($bStatus === 'cancelled')>Dibatalkan (Cancelled)</option>
-                        </select>
-                        <button type="submit" class="shrink-0 rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
-                            Simpan Status
-                        </button>
+                <div class="mt-5 border-t border-slate-100 pt-4">
+                    @if ($bStatus === 'pending')
+                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
+                            <p class="text-xs text-amber-900">
+                                Konfirmasi jadwal dilakukan lewat tombol <strong>Terima &amp; Konfirmasi Booking</strong> pada panel Bukti Pembayaran.
+                            </p>
+                            <form method="POST" action="{{ route('admin.booking.status', $booking->id_booking) }}"
+                                onsubmit="return confirm('Batalkan booking ini? Slot jadwal akan dibuka kembali.');">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="cancelled">
+                                <button type="submit" class="shrink-0 rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50">
+                                    Batalkan Booking
+                                </button>
+                            </form>
+                        </div>
+                    @elseif ($bStatus === 'confirmed')
+                        <form method="POST" action="{{ route('admin.booking.status', $booking->id_booking) }}">
+                            @csrf
+                            @method('PATCH')
+                            <label class="field-label text-xs">Perbarui Status Sesi Booking</label>
+                            <div class="flex gap-2">
+                                <select class="field-input text-sm" name="status">
+                                    <option value="done">Selesai (Done)</option>
+                                    <option value="cancelled">Dibatalkan (Cancelled)</option>
+                                </select>
+                                <button type="submit" class="shrink-0 rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
+                                    Simpan Status
+                                </button>
+                            </div>
+                        </form>
+                    @else
+                        <p class="text-xs text-slate-500">
+                            Status booking sudah final (<strong>{{ $booking->status_booking->label() }}</strong>).
+                        </p>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Folder Foto Mentah (Raw Sesi · Private di Google Drive) --}}
+            @php
+                $firstBookingDetail = $booking->details->first();
+                $rawRoomLabel = $firstBookingDetail?->room?->nama_room ?: 'Umum';
+                $rawDateLabel = ($firstBookingDetail?->tanggal_sesi ?? $booking->tanggal_booking ?? now())->format('d-m-Y');
+                $rawClientLabel = trim($booking->nama_pelanggan . ' - ' . $booking->kode_booking);
+            @endphp
+            <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-sm font-black text-[#172033]">
+                            <i class="fa-brands fa-google-drive mr-1.5 text-[#7b2631]" aria-hidden="true"></i> Folder Foto Mentah (Private)
+                        </h2>
+                        <p class="mt-0.5 text-[11px] text-slate-500">
+                            Folder privat bertingkat di Drive khusus untuk sesi client ini agar tampil aman di galeri QR miliknya saja.
+                        </p>
                     </div>
-                </form>
+                    @if (!empty($booking->raw_drive_folder_id))
+                        <span class="status-badge border border-emerald-200 bg-emerald-50 text-emerald-700">
+                            <i class="fa-solid fa-lock mr-1" aria-hidden="true"></i> Private · {{ $rawPhotoCount !== null ? $rawPhotoCount . ' Foto' : 'Siap' }}
+                        </span>
+                    @endif
+                </div>
+
+                @if (!empty($booking->raw_drive_folder_id))
+                    <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-3.5 text-xs space-y-2">
+                        <p class="font-semibold text-[#172033]">
+                            Jalur Folder: <code>{{ $rawRoomLabel }} / {{ $rawDateLabel }} / {{ $rawClientLabel }}</code>
+                        </p>
+                        <p class="text-[11px] text-slate-500">
+                            Unggah file JPG/PNG hasil pemotretan ke folder ini. Pelanggan hanya melihat pratinjau miliknya di formulir QR tanpa menerima link folder mentah.
+                        </p>
+                        <div class="pt-1 flex flex-wrap items-center gap-2">
+                            <a href="https://drive.google.com/drive/folders/{{ $booking->raw_drive_folder_id }}" target="_blank" rel="noopener noreferrer"
+                                class="inline-flex items-center gap-1.5 rounded-md bg-[#172033] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#7b2631]">
+                                <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                                <span>Buka Folder Raw di Google Drive</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                            </a>
+                        </div>
+                    </div>
+                @elseif ($driveConfigured ?? false)
+                    <div class="rounded-md border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-950 space-y-2.5">
+                        <p>
+                            Folder bertingkat <code>{{ $rawRoomLabel }} / {{ $rawDateLabel }} / {{ $rawClientLabel }}</code> belum dibuat (otomatis dibuat saat konfirmasi pembayaran / selesai, atau buat sekarang).
+                        </p>
+                        <form method="POST" action="{{ route('admin.booking.raw-folder', $booking->id_booking) }}">
+                            @csrf
+                            <button type="submit"
+                                class="rounded-md bg-[#7b2631] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#9c2e3c] cursor-pointer">
+                                <i class="fa-solid fa-folder-plus mr-1.5" aria-hidden="true"></i> Buat Folder Raw di Google Drive
+                            </button>
+                        </form>
+                    </div>
+                @else
+                    <p class="text-xs text-slate-500">
+                        Google Drive belum dihubungkan di <a href="{{ route('admin.settings.edit') }}#google-drive-integration" class="font-bold text-[#7b2631] underline">Pengaturan</a>.
+                    </p>
+                @endif
             </div>
         </div>
 

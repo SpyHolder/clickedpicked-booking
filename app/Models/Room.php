@@ -21,6 +21,9 @@ class Room extends Model
         'jenis_room',
         'deskripsi',
         'kapasitas',
+        'harga_per_orang',
+        'durasi_menit',
+        'jeda_booking_menit',
         'status',
     ];
 
@@ -28,6 +31,9 @@ class Room extends Model
     {
         return [
             'status' => RoomStatus::class,
+            'harga_per_orang' => 'decimal:2',
+            'durasi_menit' => 'integer',
+            'jeda_booking_menit' => 'integer',
         ];
     }
 
@@ -98,14 +104,29 @@ class Room extends Model
         return !$this->isPhotoBooth();
     }
 
+    public function sessionDurationMenit(): int
+    {
+        return max(1, (int) ($this->durasi_menit ?: 8));
+    }
+
+    public function slotIntervalMenit(): int
+    {
+        return max(1, (int) ($this->jeda_booking_menit ?: 30));
+    }
+
+    public function blockingDurationMenit(): int
+    {
+        return max($this->sessionDurationMenit(), $this->slotIntervalMenit());
+    }
+
+    public function pricePerPerson(): float
+    {
+        return max(0.0, (float) ($this->harga_per_orang ?? 0));
+    }
+
     public function images()
     {
         return $this->hasMany(RoomImage::class, 'id_room', 'id_room');
-    }
-
-    public function packages()
-    {
-        return $this->hasMany(RoomPackage::class, 'id_room', 'id_room');
     }
 
     public function bookingDetails()

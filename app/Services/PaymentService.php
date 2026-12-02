@@ -2,16 +2,27 @@
 
 namespace App\Services;
 
+use App\Contracts\DriveStorage;
 use App\Models\Payment;
 use App\Models\Booking;
 use App\Enums\PaymentStatus;
 use App\Enums\BookingStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class PaymentService
 {
+    public function __construct(
+        private ?DriveStorage $driveStorage = null,
+    ) {}
+
+    private function drive(): DriveStorage
+    {
+        return $this->driveStorage ??= app(DriveStorage::class);
+    }
+
     /**
      * Buat payment saat pelanggan unggah bukti bayar (PRD 7.2).
      * Keputusan #4: hanya unggah bukti, nominal dari total_harga, tanggal = now().
@@ -35,7 +46,7 @@ class PaymentService
      */
     public function verifyPayment(int $paymentId, int $adminId): array
     {
-        return DB::transaction(function () use ($paymentId, $adminId) {
+        $result = DB::transaction(function () use ($paymentId, $adminId) {
             $payment = Payment::find($paymentId);
             if (!$payment) {
                 return ['success' => false, 'message' => 'Pembayaran tidak ditemukan'];
@@ -50,16 +61,47 @@ class PaymentService
                 'verified_by' => $adminId,
             ]);
 
-            // Otomatis konfirmasi booking
+            $confirmedBooking = null;
             if ($payment->id_booking) {
                 $booking = $payment->booking;
                 if ($booking && $booking->status_booking === BookingStatus::PENDING) {
                     $booking->update(['status_booking' => BookingStatus::CONFIRMED->value]);
                 }
+                $confirmedBooking = $booking;
             }
 
-            return ['success' => true, 'message' => 'Pembayaran berhasil diverifikasi', 'payment' => $payment];
+            return [
+                'success' => true,
+                'message' => 'Pembayaran berhasil diverifikasi',
+                'payment' => $payment,
+                'booking' => $confirmedBooking,
+            ];
         });
+
+        if (!empty($result['success']) && !empty($result['booking'])) {
+            $this->ensureRawFolderSafely($result['booking']);
+        }
+
+        unset($result['booking']);
+
+        return $result;
+    }
+
+    private function ensureRawFolderSafely(Booking $booking): void
+    {
+        if (!empty($booking->raw_drive_folder_id) || !$this->drive()->isConfigured()) {
+            return;
+        }
+
+        try {
+            $this->drive()->ensureBookingRawFolder($booking);
+        } catch (\Throwable $e) {
+            Log::warning('Gagal membuat folder raw bertingkat Google Drive saat verifikasi pembayaran.', [
+                'id_booking' => $booking->id_booking,
+                'kode_booking' => $booking->kode_booking,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Admin;
 use App\Models\Frame;
 use App\Models\Room;
-use App\Models\RoomPackage;
 use App\Models\Setting;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -38,37 +37,26 @@ class DatabaseSeeder extends Seeder
                 'cabang' => 'batu_lima',
                 'nama_room' => 'Room 2',
                 'jenis_room' => 'photo_studio',
-                'deskripsi' => 'Photo Studio cabang Batu 5 (Room 2). Dapat di-booking online. Seluruh foto sesi (~80 foto) masuk ke Google Drive, pelanggan bebas memilih Template Frame & kode foto sesuai jumlah slot.',
+                'deskripsi' => 'Photo Studio cabang Batu 5 (Room 2). Dapat di-booking online dengan tarif per orang. Seluruh foto sesi masuk ke Google Drive, bebas pilih Template Frame & kode foto sesuai slot.',
                 'kapasitas' => 8,
+                'harga_per_orang' => 30000,
+                'durasi_menit' => 8,
+                'jeda_booking_menit' => 30,
             ],
             [
                 'cabang' => 'batu_lima',
                 'nama_room' => 'Room 3',
                 'jenis_room' => 'photo_studio',
-                'deskripsi' => 'Photo Studio cabang Batu 5 (Room 3). Ruang lebih luas untuk grup/keluarga, dapat di-booking online. Hasil foto masuk ke Google Drive + layanan pilih Frame & Custom Frame.',
+                'deskripsi' => 'Photo Studio cabang Batu 5 (Room 3). Ruang lebih luas untuk grup/keluarga, tarif per orang. Hasil foto masuk ke Google Drive + layanan pilih Frame & Custom Frame.',
                 'kapasitas' => 10,
+                'harga_per_orang' => 30000,
+                'durasi_menit' => 8,
+                'jeda_booking_menit' => 30,
             ],
         ];
 
         foreach ($studioRooms as $data) {
-            $room = Room::create(array_merge($data, ['status' => 'aktif']));
-
-            RoomPackage::create([
-                'id_room' => $room->id_room,
-                'harga' => 120000,
-                'tipe_harga' => 'per_sesi',
-                'durasi_menit' => 30,
-                'deskripsi_benefit' => 'Sesi Photo Studio 30 menit (~80 foto di Google Drive) + Gratis Pilih Frame / Edit Foto',
-                'is_active' => true,
-            ]);
-            RoomPackage::create([
-                'id_room' => $room->id_room,
-                'harga' => 200000,
-                'tipe_harga' => 'per_sesi',
-                'durasi_menit' => 60,
-                'deskripsi_benefit' => 'Sesi Photo Studio 60 menit (Semua file di Google Drive) + Gratis Pilih Frame & Custom Frame',
-                'is_active' => true,
-            ]);
+            Room::create(array_merge($data, ['status' => 'aktif']));
         }
 
         // ==========================================
@@ -113,7 +101,12 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($photoBoothRooms as $data) {
-            Room::create(array_merge($data, ['status' => 'aktif']));
+            Room::create(array_merge($data, [
+                'harga_per_orang' => 0,
+                'durasi_menit' => 8,
+                'jeda_booking_menit' => 30,
+                'status' => 'aktif',
+            ]));
         }
 
         // ==========================================

@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Contracts\DriveStorage;
 use App\Enums\BookingStatus;
 use App\Enums\DeliveryStatus;
 use App\Enums\EditStatus;
 use App\Enums\RequestSource;
+use App\Enums\RoomStatus;
+use App\Jobs\UploadToDriveJob;
 use App\Models\Booking;
 use App\Models\BookingDetail;
 use App\Models\EditedPhoto;
@@ -20,10 +23,20 @@ use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class PhotoEditService
 {
+    public function __construct(
+        private ?DriveStorage $driveStorage = null,
+    ) {}
+
+    private function drive(): DriveStorage
+    {
+        return $this->driveStorage ??= app(DriveStorage::class);
+    }
     /**
      * Generate kode request: ED-XXXXXXXX (8 karakter dari base-32).
      * PRD 4.3.
@@ -85,19 +98,111 @@ class PhotoEditService
             ->get();
 
         foreach ($candidates as $detail) {
-            $dateStr = $detail->tanggal_sesi instanceof Carbon
-                ? $detail->tanggal_sesi->format('Y-m-d')
-                : substr((string) $detail->tanggal_sesi, 0, 10);
+            [$startTime, $blockEnd] = $this->detailScheduledBounds($detail);
+            $inScheduleWindow = $now->betweenIncluded(
+                $startTime->copy()->subMinutes(10),
+                $blockEnd->copy()->addHours(24)
+            );
+            $recentlyMarkedDone = $detail->booking?->status_booking === BookingStatus::DONE
+                && $detail->booking->updated_at?->betweenIncluded($now->copy()->subHours(24), $now->copy()->addMinutes(5));
 
-            $startTime = Carbon::parse($dateStr . ' ' . $detail->jam_mulai);
-            $endTime = Carbon::parse($dateStr . ' ' . $detail->jam_selesai)->addHours(24);
-
-            if ($now->betweenIncluded($startTime, $endTime)) {
+            if ($inScheduleWindow || $recentlyMarkedDone) {
                 return $detail;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Cari sesi booking aktif / baru selesai hari ini (atau baru ditandai Selesai oleh admin dalam 60 menit terakhir)
+     * di studio tertentu untuk auto-prefill form QR. Hanya mengisi jika sesi terbaru belum mengirim request edit foto.
+     */
+    public function findCurrentSessionForQrPrefill(Room $room, ?Carbon $now = null): ?BookingDetail
+    {
+        if ($room->status !== RoomStatus::AKTIF) {
+            return null;
+        }
+
+        $now = $now ?? now();
+        $today = $now->toDateString();
+        $recentCutoff = $now->copy()->subMinutes(60);
+
+        $candidates = BookingDetail::with('booking')
+            ->where('id_room', $room->id_room)
+            ->where(function ($query) use ($today, $recentCutoff) {
+                $query->whereDate('tanggal_sesi', $today)
+                    ->whereHas('booking', function ($q) {
+                        $q->whereIn('status_booking', [
+                            BookingStatus::CONFIRMED->value,
+                            BookingStatus::DONE->value,
+                        ]);
+                    })
+                    ->orWhereHas('booking', function ($q) use ($recentCutoff) {
+                        $q->where('status_booking', BookingStatus::DONE->value)
+                            ->where('updated_at', '>=', $recentCutoff);
+                    });
+            })
+            ->get();
+
+        $latestActiveDetail = null;
+        $latestTimestamp = -1;
+
+        foreach ($candidates as $detail) {
+            [$startTime, $blockEnd] = $this->detailScheduledBounds($detail);
+            $inScheduleWindow = $now->betweenIncluded(
+                $startTime->copy()->subMinutes(10),
+                $blockEnd->copy()->addMinutes(60)
+            );
+            $doneUpdatedAt = $detail->booking?->updated_at;
+            $recentlyMarkedDone = $detail->booking?->status_booking === BookingStatus::DONE
+                && $doneUpdatedAt
+                && $doneUpdatedAt->betweenIncluded($recentCutoff, $now->copy()->addMinutes(5));
+
+            if (!$inScheduleWindow && !$recentlyMarkedDone) {
+                continue;
+            }
+
+            $activityTimestamp = $inScheduleWindow
+                ? $startTime->getTimestamp()
+                : $doneUpdatedAt->getTimestamp();
+
+            if ($recentlyMarkedDone && $inScheduleWindow) {
+                $activityTimestamp = max($activityTimestamp, $doneUpdatedAt->getTimestamp());
+            }
+
+            if ($activityTimestamp >= $latestTimestamp) {
+                $latestTimestamp = $activityTimestamp;
+                $latestActiveDetail = $detail;
+            }
+        }
+
+        if (!$latestActiveDetail) {
+            return null;
+        }
+
+        $alreadySubmitted = $latestActiveDetail->photoEditRequests()
+            ->where('status_edit', '!=', EditStatus::DITOLAK->value)
+            ->exists();
+
+        return $alreadySubmitted ? null : $latestActiveDetail;
+    }
+
+    /**
+     * Hitung Carbon awal sesi & akhir blok jeda dari satu record BookingDetail.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function detailScheduledBounds(BookingDetail $detail): array
+    {
+        $dateStr = $detail->tanggal_sesi instanceof Carbon
+            ? $detail->tanggal_sesi->format('Y-m-d')
+            : substr((string) $detail->tanggal_sesi, 0, 10);
+
+        $start = Carbon::parse($dateStr . ' ' . substr((string) $detail->jam_mulai, 0, 5));
+        $blockEnd = Carbon::parse($dateStr . ' ' . substr((string) $detail->effectiveBlockEnd(), 0, 5));
+
+        return [$start, $blockEnd];
     }
 
     /**
@@ -246,6 +351,7 @@ class PhotoEditService
             EditRequestItem::create([
                 'id_request' => $requestId,
                 'nama_file' => $namaFile,
+                'drive_file_id' => !empty($item['drive_file_id']) ? trim((string) $item['drive_file_id']) : null,
                 'instruksi_edit' => !empty($item['instruksi_edit']) ? trim((string) $item['instruksi_edit']) : null,
             ]);
         }
@@ -265,35 +371,66 @@ class PhotoEditService
         }
 
         $savedCount = 0;
-        $folder = 'edited-photos/' . $editRequest->kode_request;
+        $useDrive = $this->drive()->isConfigured();
+        $jobsToDispatch = [];
+        $folder = ($useDrive ? 'temp-edited/' : 'edited-photos/') . $editRequest->kode_request;
 
-        DB::transaction(function () use ($editRequest, $files, $kategoriHasil, $idItem, $folder, &$savedCount) {
+        DB::transaction(function () use ($editRequest, $files, $kategoriHasil, $idItem, $folder, $useDrive, &$savedCount, &$jobsToDispatch) {
             foreach ($files as $file) {
                 if (!$file instanceof UploadedFile || !$file->isValid()) {
                     continue;
                 }
 
                 $originalName = $file->getClientOriginalName();
-                $safeName = time() . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
-                $storedPath = $file->storeAs($folder, $safeName, 'public');
-                $publicUrl = asset('storage/' . $storedPath);
+                $safeName = time() . '_' . Str::lower(Str::random(4)) . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
 
-                EditedPhoto::create([
-                    'id_request' => $editRequest->id_request,
-                    'id_item' => $idItem ?: null,
-                    'kategori_hasil' => in_array($kategoriHasil, ['foto_frame', 'custom_frame'], true) ? $kategoriHasil : 'foto_frame',
-                    'nama_file' => $originalName,
-                    'drive_file_id' => 'local:' . $storedPath,
-                    'drive_url' => $publicUrl,
-                    'mime_type' => $file->getClientMimeType(),
-                    'ukuran_file' => $file->getSize(),
-                    'uploaded_at' => now(),
-                ]);
+                if ($useDrive) {
+                    $storedPath = $file->storeAs($folder, $safeName, 'private');
+                    if (!$storedPath) {
+                        continue;
+                    }
+
+                    $photo = EditedPhoto::create([
+                        'id_request' => $editRequest->id_request,
+                        'id_item' => $idItem ?: null,
+                        'kategori_hasil' => in_array($kategoriHasil, ['foto_frame', 'custom_frame'], true) ? $kategoriHasil : 'foto_frame',
+                        'nama_file' => $originalName,
+                        'drive_file_id' => null,
+                        'drive_url' => 'temp:' . $storedPath,
+                        'mime_type' => $file->getClientMimeType(),
+                        'ukuran_file' => $file->getSize(),
+                        'uploaded_at' => null,
+                    ]);
+
+                    $jobsToDispatch[] = [$photo->id_photo, $storedPath];
+                } else {
+                    $storedPath = $file->storeAs($folder, $safeName, 'public');
+                    if (!$storedPath) {
+                        continue;
+                    }
+
+                    EditedPhoto::create([
+                        'id_request' => $editRequest->id_request,
+                        'id_item' => $idItem ?: null,
+                        'kategori_hasil' => in_array($kategoriHasil, ['foto_frame', 'custom_frame'], true) ? $kategoriHasil : 'foto_frame',
+                        'nama_file' => $originalName,
+                        'drive_file_id' => 'local:' . $storedPath,
+                        'drive_url' => asset('storage/' . $storedPath),
+                        'mime_type' => $file->getClientMimeType(),
+                        'ukuran_file' => $file->getSize(),
+                        'uploaded_at' => now(),
+                    ]);
+                }
 
                 $savedCount++;
             }
 
-            if ($savedCount > 0 && empty($editRequest->drive_folder_url)) {
+            if ($useDrive && $savedCount > 0 && str_starts_with((string) $editRequest->drive_folder_id, 'local-folder:')) {
+                $editRequest->update([
+                    'drive_folder_id' => null,
+                    'drive_folder_url' => null,
+                ]);
+            } elseif (!$useDrive && $savedCount > 0 && empty($editRequest->drive_folder_url)) {
                 $editRequest->update([
                     'drive_folder_id' => 'local-folder:' . $editRequest->kode_request,
                     'drive_folder_url' => route('edit-foto.status', $editRequest->kode_request),
@@ -308,9 +445,145 @@ class PhotoEditService
             ];
         }
 
+        foreach ($jobsToDispatch as [$photoId, $localPath]) {
+            UploadToDriveJob::dispatch($photoId, $localPath);
+        }
+
         return [
             'success' => true,
-            'message' => "{$savedCount} file hasil edit berhasil diunggah.",
+            'message' => $useDrive
+                ? "{$savedCount} file diterima dan sedang diunggah ke Google Drive."
+                : "{$savedCount} file hasil edit berhasil diunggah.",
+        ];
+    }
+
+    /**
+     * Pindahkan foto yang sebelumnya tersimpan di disk lokal server ke antrean upload Google Drive.
+     */
+    public function syncLocalPhotosToDrive(PhotoEditRequest $editRequest): array
+    {
+        if (!$this->drive()->isConfigured()) {
+            return [
+                'success' => false,
+                'message' => 'Google Drive belum terhubung. Hubungkan terlebih dahulu di menu Pengaturan.',
+            ];
+        }
+
+        $localPhotos = $editRequest->editedPhotos()
+            ->where('drive_file_id', 'like', 'local:%')
+            ->get();
+
+        if ($localPhotos->isEmpty()) {
+            return [
+                'success' => false,
+                'message' => 'Tidak ada foto lokal yang perlu dikirim ke Google Drive.',
+            ];
+        }
+
+        $jobsToDispatch = [];
+        $migratedCount = 0;
+
+        DB::transaction(function () use ($editRequest, $localPhotos, &$jobsToDispatch, &$migratedCount) {
+            if (str_starts_with((string) $editRequest->drive_folder_id, 'local-folder:')) {
+                $editRequest->update([
+                    'drive_folder_id' => null,
+                    'drive_folder_url' => null,
+                ]);
+            }
+
+            foreach ($localPhotos as $photo) {
+                $publicPath = substr((string) $photo->drive_file_id, 6);
+                if (!Storage::disk('public')->exists($publicPath)) {
+                    continue;
+                }
+
+                $safeName = time() . '_' . Str::lower(Str::random(4)) . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $photo->nama_file);
+                $tempPath = 'temp-edited/' . $editRequest->kode_request . '/' . $safeName;
+
+                Storage::disk('private')->put($tempPath, Storage::disk('public')->get($publicPath));
+                Storage::disk('public')->delete($publicPath);
+
+                $photo->update([
+                    'drive_file_id' => null,
+                    'drive_url' => 'temp:' . $tempPath,
+                    'uploaded_at' => null,
+                ]);
+
+                $jobsToDispatch[] = [$photo->id_photo, $tempPath];
+                $migratedCount++;
+            }
+        });
+
+        if ($migratedCount === 0) {
+            return [
+                'success' => false,
+                'message' => 'Berkas foto lokal tidak ditemukan di penyimpanan server.',
+            ];
+        }
+
+        foreach ($jobsToDispatch as [$photoId, $tempPath]) {
+            UploadToDriveJob::dispatch($photoId, $tempPath);
+        }
+
+        return [
+            'success' => true,
+            'message' => "{$migratedCount} foto lokal dipindahkan ke antrean unggahan Google Drive.",
+        ];
+    }
+
+    /**
+     * Ulangi unggahan foto ke Google Drive yang gagal atau tertunda.
+     */
+    public function retryPhotoUpload(PhotoEditRequest $editRequest, int $photoId): array
+    {
+        $photo = EditedPhoto::where('id_request', $editRequest->id_request)
+            ->where('id_photo', $photoId)
+            ->first();
+
+        if (!$photo) {
+            return [
+                'success' => false,
+                'message' => 'File foto tidak ditemukan.',
+            ];
+        }
+
+        if (!$this->drive()->isConfigured()) {
+            return [
+                'success' => false,
+                'message' => 'Google Drive belum terhubung. Hubungkan terlebih dahulu di menu Pengaturan.',
+            ];
+        }
+
+        if (!empty($photo->drive_file_id) && !str_starts_with($photo->drive_file_id, 'local:')) {
+            return [
+                'success' => true,
+                'message' => 'File ini sudah tersimpan di Google Drive.',
+            ];
+        }
+
+        $url = (string) ($photo->drive_url ?? '');
+        $localPath = match (true) {
+            str_starts_with($url, 'failed:') => substr($url, 7),
+            str_starts_with($url, 'temp:') => substr($url, 5),
+            default => null,
+        };
+
+        if (!$localPath || !Storage::disk('private')->exists($localPath)) {
+            return [
+                'success' => false,
+                'message' => 'File sementara di server sudah tidak tersedia. Hapus entri ini lalu unggah ulang foto.',
+            ];
+        }
+
+        $photo->update([
+            'drive_url' => 'temp:' . $localPath,
+        ]);
+
+        UploadToDriveJob::dispatch($photo->id_photo, $localPath);
+
+        return [
+            'success' => true,
+            'message' => "Mengulang unggahan {$photo->nama_file} ke Google Drive.",
         ];
     }
 
@@ -333,6 +606,22 @@ class PhotoEditService
         if ($photo->drive_file_id && str_starts_with($photo->drive_file_id, 'local:')) {
             $localPath = substr($photo->drive_file_id, 6);
             Storage::disk('public')->delete($localPath);
+        } elseif (!empty($photo->drive_file_id) && $this->drive()->isConfigured()) {
+            try {
+                $this->drive()->deleteFile($photo->drive_file_id);
+            } catch (\Throwable $e) {
+                Log::warning('Gagal menghapus file dari Google Drive saat penghapusan entri.', [
+                    'id_photo' => $photo->id_photo,
+                    'drive_file_id' => $photo->drive_file_id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        } elseif (is_string($photo->drive_url)) {
+            if (str_starts_with($photo->drive_url, 'temp:')) {
+                Storage::disk('private')->delete(substr($photo->drive_url, 5));
+            } elseif (str_starts_with($photo->drive_url, 'failed:')) {
+                Storage::disk('private')->delete(substr($photo->drive_url, 7));
+            }
         }
 
         $photo->delete();
@@ -407,59 +696,6 @@ class PhotoEditService
             'success' => true,
             'message' => 'Pengiriman WhatsApp berhasil dicatat dan status diperbarui menjadi Terkirim.',
             'wa_url' => $waDirectUrl,
-        ];
-    }
-
-    /**
-     * Lookup Pelanggan Kembali (PRD 7.4).
-     */
-    public function getReturningCustomerInfo(string $normalizedPhone, ?int $excludeRequestId = null, ?int $excludeBookingId = null): array
-    {
-        $prevRequestsQuery = PhotoEditRequest::where('nomor_wa', $normalizedPhone);
-        if ($excludeRequestId) {
-            $prevRequestsQuery->where('id_request', '!=', $excludeRequestId);
-        }
-        $requestCount = (clone $prevRequestsQuery)->count();
-        $recentRequests = $prevRequestsQuery->orderByDesc('created_at')->limit(5)->get();
-
-        $prevBookingsQuery = Booking::where('no_hp_pelanggan', $normalizedPhone);
-        if ($excludeBookingId) {
-            $prevBookingsQuery->where('id_booking', '!=', $excludeBookingId);
-        }
-        $bookingCount = (clone $prevBookingsQuery)->count();
-        $recentBookings = $prevBookingsQuery->orderByDesc('created_at')->limit(5)->get();
-
-        $combined = collect();
-
-        foreach ($recentRequests as $req) {
-            $combined->push([
-                'type' => 'edit',
-                'kode' => $req->kode_request,
-                'status' => $req->status_edit instanceof EditStatus ? $req->status_edit->label() : (string) $req->status_edit,
-                'color' => $req->status_edit instanceof EditStatus ? $req->status_edit->color() : 'slate',
-                'tanggal' => $req->created_at,
-                'url' => route('admin.edit-foto.show', $req->id_request),
-            ]);
-        }
-
-        foreach ($recentBookings as $bk) {
-            $combined->push([
-                'type' => 'booking',
-                'kode' => $bk->kode_booking,
-                'status' => $bk->status_booking instanceof BookingStatus ? $bk->status_booking->label() : (string) $bk->status_booking,
-                'color' => $bk->status_booking instanceof BookingStatus ? $bk->status_booking->color() : 'slate',
-                'tanggal' => $bk->created_at,
-                'url' => route('admin.booking.show', $bk->id_booking),
-            ]);
-        }
-
-        $recentItems = $combined->sortByDesc('tanggal')->take(5)->values()->all();
-
-        return [
-            'is_returning' => ($requestCount + $bookingCount) > 0,
-            'request_count' => $requestCount,
-            'booking_count' => $bookingCount,
-            'recent_items' => $recentItems,
         ];
     }
 
