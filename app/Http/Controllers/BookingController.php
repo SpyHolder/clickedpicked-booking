@@ -206,11 +206,13 @@ class BookingController extends Controller
      */
     public function adminIndex(Request $request): View
     {
-        $status = $request->query('status');
+        $filters = $request->only(['status', 'q', 'tanggal_dari', 'tanggal_sampai']);
+        $status = $filters['status'] ?? null;
 
         return view('admin.booking.index', [
-            'bookings' => $this->bookingService->getAllBookings(status: $status),
+            'bookings' => $this->bookingService->getAllBookings(status: $status, filters: $filters),
             'currentStatus' => $status,
+            'filters' => $filters,
         ]);
     }
 

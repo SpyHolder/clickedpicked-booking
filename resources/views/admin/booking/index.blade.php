@@ -2,6 +2,8 @@
 @section('title', 'Kelola Booking')
 @section('content')
 @php
+    $filters = $filters ?? [];
+    $activeStatus = $currentStatus ?? ($filters['status'] ?? '');
     $statusTabs = [
         '' => 'Semua Booking',
         'pending' => 'Menunggu',
@@ -24,15 +26,50 @@
     {{-- Underline Status Tabs --}}
     <div class="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 pt-2">
         @foreach ($statusTabs as $key => $label)
-            <a href="{{ route('admin.booking.index', $key ? ['status' => $key] : []) }}"
+            <a href="{{ route('admin.booking.index', array_filter(array_merge($filters, ['status' => $key]), fn ($v) => $v !== null && $v !== '')) }}"
                 class="whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs font-bold transition
-                {{ ($currentStatus ?? '') === $key
+                {{ $activeStatus === $key
                     ? 'border-[#172033] text-[#172033]'
                     : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800' }}">
                 {{ $label }}
             </a>
         @endforeach
     </div>
+
+    {{-- Filter & Pencarian Toolbar --}}
+    <form method="GET" action="{{ route('admin.booking.index') }}"
+        class="flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-slate-50/80 p-3">
+        <input type="hidden" name="status" value="{{ $activeStatus }}">
+
+        <div class="min-w-[220px] flex-1">
+            <input type="text" name="q" value="{{ $filters['q'] ?? '' }}"
+                aria-label="Cari kode booking, nama, atau nomor HP"
+                class="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs text-[#172033] placeholder:text-slate-400 focus:border-[#172033] focus:outline-none"
+                placeholder="Cari kode BK-xxx, nama pelanggan, atau nomor HP...">
+        </div>
+
+        <input type="date" name="tanggal_dari" value="{{ $filters['tanggal_dari'] ?? '' }}"
+            aria-label="Tanggal sesi dari"
+            title="Tanggal sesi dari"
+            class="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs text-[#172033] focus:border-[#172033] focus:outline-none">
+
+        <input type="date" name="tanggal_sampai" value="{{ $filters['tanggal_sampai'] ?? '' }}"
+            aria-label="Tanggal sesi sampai"
+            title="Tanggal sesi sampai"
+            class="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs text-[#172033] focus:border-[#172033] focus:outline-none">
+
+        <button type="submit"
+            class="h-9 rounded-md bg-[#172033] px-4 text-xs font-bold text-white transition hover:bg-slate-800 cursor-pointer">
+            Terapkan Filter
+        </button>
+
+        @if (!empty($filters['q']) || !empty($filters['tanggal_dari']) || !empty($filters['tanggal_sampai']) || !empty($activeStatus))
+            <a href="{{ route('admin.booking.index') }}"
+                class="inline-flex h-9 items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                Reset
+            </a>
+        @endif
+    </form>
 
     <div class="overflow-x-auto">
         <table class="w-full border-collapse text-left text-sm">

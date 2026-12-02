@@ -95,7 +95,9 @@
                             <label for="nomor_wa_confirmation" class="field-label">Ulangi Nomor WhatsApp *</label>
                             <input type="tel" id="nomor_wa_confirmation" name="nomor_wa_confirmation"
                                 value="{{ old('nomor_wa_confirmation') }}"
+                                autocomplete="off"
                                 class="field-input" placeholder="Ketik ulang nomor WhatsApp" required>
+                            <p class="mt-1 text-[11px] text-[#5c5549]">Ketik ulang secara manual (tempel / paste dinonaktifkan).</p>
                             @error('nomor_wa_confirmation')
                                 <p class="field-error">{{ $message }}</p>
                             @enderror
@@ -299,12 +301,37 @@
                     @enderror
                 </div>
 
-                <button type="submit" class="t-btn t-btn-primary w-full text-base">
+                <button type="submit" id="submit-edit-foto-btn" class="t-btn t-btn-primary w-full text-base">
                     <span>Kirim Pilihan Frame &amp; Kode Foto</span>
                     <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
                 </button>
             </div>
         </form>
+
+        {{-- Modal Konfirmasi Nomor WhatsApp Sebelum Kirim --}}
+        <div id="submit-confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+            <div class="relative w-full max-w-md rounded-2xl border border-[var(--line-strong)] bg-[#fbf8f2] p-6 shadow-xl">
+                <p class="t-label text-[#7b2631]">Konfirmasi Nomor Tujuan</p>
+                <h3 id="confirm-modal-title" class="t-h3 mt-1">Pastikan nomor WhatsApp sudah benar</h3>
+                <p class="mt-2.5 text-sm leading-relaxed text-[#5c5549]">
+                    Hasil edit &amp; tautan foto Anda akan dikirim ke nomor:
+                    <strong id="confirm-wa-preview" class="mt-1 block font-mono text-base text-[#1e1b16]">-</strong>
+                </p>
+                <p class="mt-2 text-xs text-[#6b635b]">Apakah nomor WhatsApp di atas sudah benar?</p>
+
+                <div class="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+                    <button type="button" id="confirm-modal-cancel"
+                        class="t-btn t-btn-secondary text-sm min-h-[44px] px-4 cursor-pointer">
+                        Ubah Nomor
+                    </button>
+                    <button type="button" id="confirm-modal-proceed"
+                        class="t-btn t-btn-primary text-sm min-h-[44px] px-5 cursor-pointer">
+                        <span>Ya, Kirim Sekarang</span>
+                        <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
 
         {{-- Modal Preview Contoh Template Frame --}}
         <div id="frame-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
@@ -517,6 +544,68 @@
         if (rows.length > 1) {
             btn.closest('.photo-item-row').remove();
             updateRowIndices();
+        }
+    });
+
+    // Nonaktifkan paste & drop pada kolom konfirmasi nomor WhatsApp (PRD FE 6.3)
+    const waInput = document.getElementById('nomor_wa');
+    const waConfirmInput = document.getElementById('nomor_wa_confirmation');
+    ['paste', 'drop'].forEach(evt => {
+        waConfirmInput?.addEventListener(evt, function (e) {
+            e.preventDefault();
+        });
+    });
+
+    // Dialog konfirmasi nomor tujuan sebelum form edit foto dikirim
+    const form = document.getElementById('edit-foto-form');
+    const submitBtn = document.getElementById('submit-edit-foto-btn');
+    const confirmModal = document.getElementById('submit-confirm-modal');
+    const confirmPreview = document.getElementById('confirm-wa-preview');
+    const confirmCancel = document.getElementById('confirm-modal-cancel');
+    const confirmProceed = document.getElementById('confirm-modal-proceed');
+    let isConfirmedSubmit = false;
+
+    function closeConfirmModal() {
+        confirmModal?.classList.add('hidden');
+        confirmModal?.classList.remove('flex');
+    }
+
+    form?.addEventListener('submit', function (e) {
+        if (isConfirmedSubmit) return;
+        e.preventDefault();
+
+        if (confirmPreview && waInput) {
+            confirmPreview.textContent = waInput.value.trim() || '-';
+        }
+        confirmModal?.classList.remove('hidden');
+        confirmModal?.classList.add('flex');
+        confirmProceed?.focus();
+    });
+
+    confirmCancel?.addEventListener('click', function () {
+        closeConfirmModal();
+        waInput?.focus();
+    });
+
+    confirmProceed?.addEventListener('click', function () {
+        isConfirmedSubmit = true;
+        this.disabled = true;
+        this.textContent = 'Mengirim permintaan...';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+        }
+        form?.submit();
+    });
+
+    confirmModal?.addEventListener('click', function (e) {
+        if (e.target === confirmModal) {
+            closeConfirmModal();
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && confirmModal && !confirmModal.classList.contains('hidden')) {
+            closeConfirmModal();
         }
     });
 })();

@@ -212,17 +212,43 @@ class BookingService
     }
 
     /**
-     * Daftar semua booking (admin) dengan filter status.
+     * Daftar semua booking (admin) dengan filter status, pencarian, dan rentang tanggal sesi.
      */
-    public function getAllBookings(int $perPage = 15, ?string $status = null): LengthAwarePaginator
+    public function getAllBookings(int $perPage = 15, ?string $status = null, array $filters = []): LengthAwarePaginator
     {
-        $query = Booking::with(['details.room']);
+        $query = Booking::with(['details.room', 'payments']);
 
-        if ($status) {
-            $query->where('status_booking', $status);
+        $activeStatus = $status ?? ($filters['status'] ?? null);
+        if (!empty($activeStatus)) {
+            $query->where('status_booking', $activeStatus);
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        if (!empty($filters['q'])) {
+            $search = trim((string) $filters['q']);
+            $query->where(function ($q) use ($search) {
+                $q->where('kode_booking', 'like', "%{$search}%")
+                    ->orWhere('nama_pelanggan', 'like', "%{$search}%")
+                    ->orWhere('no_hp_pelanggan', 'like', "%{$search}%");
+            });
+        }
+
+        if (!empty($filters['tanggal_dari']) || !empty($filters['tanggal_sampai'])) {
+            $dari = $filters['tanggal_dari'] ?? null;
+            $sampai = $filters['tanggal_sampai'] ?? null;
+
+            $query->whereHas('details', function ($q) use ($dari, $sampai) {
+                if ($dari) {
+                    $q->whereDate('tanggal_sesi', '>=', $dari);
+                }
+                if ($sampai) {
+                    $q->whereDate('tanggal_sesi', '<=', $sampai);
+                }
+            });
+        }
+
+        return $query->orderBy('created_at', 'desc')
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     /**
