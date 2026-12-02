@@ -4,15 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\PackageRequest;
 use App\Http\Requests\RoomRequest;
+use App\Services\QrCodeService;
 use App\Services\RoomService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class RoomController extends Controller
 {
-    public function __construct(private RoomService $roomService) {}
+    public function __construct(
+        private RoomService $roomService,
+        private QrCodeService $qrCodeService,
+    ) {}
 
     // ==================== PUBLIC ====================
 
@@ -211,7 +217,7 @@ class RoomController extends Controller
     }
 
     /**
-     * QR code halaman edit foto studio (PRD 8.2 — stub tampilan).
+     * QR code halaman edit foto studio (PRD 8.2).
      */
     public function showQr(int $room): View
     {
@@ -221,8 +227,42 @@ class RoomController extends Controller
             abort(404, 'Studio tidak ditemukan');
         }
 
+        $qrTargetUrl = route('edit-foto.form', $roomModel->id_room);
+
         return view('admin.studio.qr', [
             'room' => $roomModel,
+            'qrTargetUrl' => $qrTargetUrl,
+            'qrSvg' => $this->qrCodeService->renderSvg($qrTargetUrl),
+        ]);
+    }
+
+    /**
+     * Unduh berkas QR Code studio dalam format PNG atau SVG.
+     */
+    public function downloadQr(int $room, Request $request): Response
+    {
+        $roomModel = $this->roomService->getRoomById($room);
+
+        if (!$roomModel) {
+            abort(404, 'Studio tidak ditemukan');
+        }
+
+        $format = strtolower((string) $request->query('format', 'png')) === 'svg' ? 'svg' : 'png';
+        $qrTargetUrl = route('edit-foto.form', $roomModel->id_room);
+        $filename = Str::slug("qr-clicked-picked-{$roomModel->cabang_label}-{$roomModel->nama_room}") . ".{$format}";
+
+        if ($format === 'svg') {
+            $content = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . $this->qrCodeService->renderSvg($qrTargetUrl);
+            $mime = 'image/svg+xml';
+        } else {
+            $content = $this->qrCodeService->renderPng($qrTargetUrl);
+            $mime = 'image/png';
+        }
+
+        return response($content, 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Cache-Control' => 'no-store, max-age=0',
         ]);
     }
 }

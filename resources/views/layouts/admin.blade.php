@@ -29,7 +29,7 @@
 <body class="min-h-screen ground-main antialiased bg-[#fbf8f2] text-[#2b2723]">
 
     {{-- Top Admin Header --}}
-    <header class="sticky top-0 z-30 border-b border-[var(--line)] bg-[#fbf8f2]/95 backdrop-blur-xs">
+    <header class="sticky top-0 z-30 border-b border-[var(--line)] bg-[#fbf8f2]/95 backdrop-blur-xs print:hidden">
         <div class="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 sm:px-6">
             <div class="flex items-center gap-3">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5">
@@ -97,7 +97,7 @@
 
     <div class="mx-auto flex max-w-[1440px] gap-6 px-4 py-6 sm:px-6">
         {{-- Desktop Sidebar --}}
-        <aside class="hidden w-64 shrink-0 lg:block">
+        <aside class="hidden w-64 shrink-0 lg:block print:hidden">
             <div class="sticky top-20 rounded-2xl border border-[var(--line-strong)] bg-white p-3 space-y-1 shadow-2xs">
                 <p class="px-3 pb-1 pt-2 t-label text-[#7b2631]">Operasional</p>
                 <a class="admin-link flex items-center justify-between w-full px-3 py-2.5 rounded-xl text-xs font-bold transition {{ request()->routeIs('admin.dashboard') ? 'admin-link-active bg-[#7b2631] text-white' : 'text-[#2b2723] hover:bg-[#f4ede3]' }}"

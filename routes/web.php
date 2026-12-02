@@ -78,6 +78,7 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
 
     // QR studio (PRD 8.2)
     Route::get('/studio/{room}/qr', [RoomController::class, 'showQr'])->name('studio.qr');
+    Route::get('/studio/{room}/qr/download', [RoomController::class, 'downloadQr'])->name('studio.qr.download');
 
     // Pengaturan studio (QRIS & template WhatsApp)
     Route::get('/pengaturan', [AdminSettingController::class, 'edit'])->name('settings.edit');
