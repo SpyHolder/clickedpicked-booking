@@ -351,6 +351,7 @@ class PhotoEditService
             EditRequestItem::create([
                 'id_request' => $requestId,
                 'nama_file' => $namaFile,
+                'drive_file_id' => !empty($item['drive_file_id']) ? trim((string) $item['drive_file_id']) : null,
                 'instruksi_edit' => !empty($item['instruksi_edit']) ? trim((string) $item['instruksi_edit']) : null,
             ]);
         }

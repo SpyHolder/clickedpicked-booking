@@ -7,6 +7,8 @@ use App\Enums\RoomStatus;
 use App\Http\Requests\AdminEditFotoRequest;
 use App\Http\Requests\PublicEditFotoRequest;
 use App\Models\Booking;
+use App\Models\BookingDetail;
+use App\Models\EditRequestItem;
 use App\Models\Frame;
 use App\Models\PhotoEditRequest;
 use App\Models\Room;
@@ -16,7 +18,10 @@ use App\Utils\PhoneNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 
 class PhotoEditController extends Controller
@@ -47,12 +52,161 @@ class PhotoEditController extends Controller
             ? $this->photoEditService->findCurrentSessionForQrPrefill($roomModel)
             : null;
 
+        $hasRawFolder = !empty($prefillBooking?->booking?->raw_drive_folder_id);
+        $rawPhotos = $this->buildSignedRawPhotos($prefillBooking);
+
         return view('edit-foto.form', [
             'room' => $roomModel,
             'frames' => $frames,
             'isInactive' => $roomModel->status !== RoomStatus::AKTIF,
             'prefillBooking' => $prefillBooking,
+            'hasRawFolder' => $hasRawFolder,
+            'rawPhotos' => $rawPhotos,
         ]);
+    }
+
+    /**
+     * Endpoint JSON untuk memuat ulang daftar thumbnail foto mentah sesi aktif di halaman QR.
+     */
+    public function refreshRawPhotos(int $room): JsonResponse
+    {
+        $roomModel = Room::find($room);
+        if (!$roomModel || $roomModel->status !== RoomStatus::AKTIF) {
+            return response()->json(['success' => false, 'photos' => []], 404);
+        }
+
+        $prefillBooking = $this->photoEditService->findCurrentSessionForQrPrefill($roomModel);
+        $hasRawFolder = !empty($prefillBooking?->booking?->raw_drive_folder_id);
+
+        return response()->json([
+            'success' => true,
+            'has_session' => $prefillBooking !== null,
+            'has_raw_folder' => $hasRawFolder,
+            'photos' => $this->buildSignedRawPhotos($prefillBooking, forceRefresh: true),
+        ]);
+    }
+
+    /**
+     * Proxy thumbnail foto mentah dari folder private Google Drive memakai Signed URL.
+     */
+    public function streamRawThumbnail(int $booking, string $fileId): Response
+    {
+        $bookingModel = Booking::find($booking);
+        $rawFolderId = (string) ($bookingModel?->raw_drive_folder_id ?? '');
+
+        if ($rawFolderId === '') {
+            abort(404);
+        }
+
+        $drive = app(DriveStorage::class);
+        $image = $drive->fetchImageThumbnail($fileId, $rawFolderId);
+
+        if (!$image) {
+            abort(404);
+        }
+
+        return response($image['body'], 200, [
+            'Content-Type' => $image['content_type'],
+            'Cache-Control' => 'private, max-age=1800',
+        ]);
+    }
+
+    /**
+     * Proxy thumbnail foto mentah pilihan pelanggan untuk Admin Editor.
+     */
+    public function streamAdminRawItemThumb(int $editRequest, int $item): Response
+    {
+        [$itemModel, $rawFolderId] = $this->resolveAdminRawItem($editRequest, $item);
+
+        $image = app(DriveStorage::class)->fetchImageThumbnail((string) $itemModel->drive_file_id, $rawFolderId);
+        if (!$image) {
+            abort(404);
+        }
+
+        return response($image['body'], 200, [
+            'Content-Type' => $image['content_type'],
+            'Cache-Control' => 'private, max-age=1800',
+        ]);
+    }
+
+    /**
+     * Unduh file gambar asli dari folder raw untuk Admin Editor.
+     */
+    public function downloadAdminRawItem(int $editRequest, int $item): Response
+    {
+        [$itemModel, $rawFolderId] = $this->resolveAdminRawItem($editRequest, $item);
+
+        $file = app(DriveStorage::class)->downloadFolderFile((string) $itemModel->drive_file_id, $rawFolderId);
+        if (!$file) {
+            abort(404, 'File foto mentah tidak ditemukan di Google Drive.');
+        }
+
+        $safeDownloadName = str_replace(['"', "\r", "\n"], '_', $file['name']);
+
+        return response($file['body'], 200, [
+            'Content-Type' => $file['content_type'],
+            'Content-Disposition' => 'attachment; filename="' . $safeDownloadName . '"',
+        ]);
+    }
+
+    /**
+     * @return list<array{id: string, name: string, thumb_url: string}>
+     */
+    private function buildSignedRawPhotos(?BookingDetail $prefillDetail, bool $forceRefresh = false): array
+    {
+        $booking = $prefillDetail?->booking;
+        $rawFolderId = (string) ($booking?->raw_drive_folder_id ?? '');
+        if (!$booking || $rawFolderId === '') {
+            return [];
+        }
+
+        $drive = app(DriveStorage::class);
+        if (!$drive->isConfigured()) {
+            return [];
+        }
+
+        try {
+            $files = $drive->listFolderImages($rawFolderId, $forceRefresh);
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengambil daftar foto mentah dari Google Drive.', [
+                'id_booking' => $booking->id_booking,
+                'raw_folder_id' => $rawFolderId,
+                'error' => $e->getMessage(),
+            ]);
+            return [];
+        }
+
+        $expiresAt = now()->addMinutes(90);
+
+        return array_map(static function (array $file) use ($booking, $expiresAt) {
+            return [
+                'id' => $file['id'],
+                'name' => $file['name'],
+                'thumb_url' => URL::temporarySignedRoute('edit-foto.raw-thumb', $expiresAt, [
+                    'booking' => $booking->id_booking,
+                    'fileId' => $file['id'],
+                ]),
+            ];
+        }, $files);
+    }
+
+    /**
+     * @return array{0: EditRequestItem, 1: string}
+     */
+    private function resolveAdminRawItem(int $editRequest, int $item): array
+    {
+        $model = PhotoEditRequest::with('booking')->find($editRequest);
+        $rawFolderId = (string) ($model?->booking?->raw_drive_folder_id ?? '');
+
+        $itemModel = EditRequestItem::where('id_request', $editRequest)
+            ->where('id_item', $item)
+            ->first();
+
+        if (!$itemModel || empty($itemModel->drive_file_id) || $rawFolderId === '') {
+            abort(404);
+        }
+
+        return [$itemModel, $rawFolderId];
     }
 
     /**

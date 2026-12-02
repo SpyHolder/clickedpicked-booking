@@ -58,6 +58,8 @@
             $prefillName = $prefillSession?->booking?->nama_pelanggan ?? '';
             $rawPrefillPhone = (string) ($prefillSession?->booking?->no_hp_pelanggan ?? '');
             $prefillPhone = str_starts_with($rawPrefillPhone, '62') ? '0' . substr($rawPrefillPhone, 2) : $rawPrefillPhone;
+            $sessionRawPhotos = $rawPhotos ?? [];
+            $sessionHasRawFolder = $hasRawFolder ?? false;
         @endphp
 
         <form method="POST" action="{{ route('edit-foto.store', $room->id_room) }}" class="mt-6 space-y-6" id="edit-foto-form">
@@ -258,6 +260,56 @@
                     <p class="field-error mt-2">{{ $message }}</p>
                 @enderror
 
+                @if ($prefillSession && ($sessionHasRawFolder || count($sessionRawPhotos) > 0))
+                    <div id="raw-gallery-section" class="mt-5 border border-[var(--line-strong)] bg-[#f4efe5] p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wider text-[#7b2631]">
+                                    <i class="fa-solid fa-images mr-1" aria-hidden="true"></i> Galeri Foto Sesi Anda
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-[#5c5549]">
+                                    Klik foto di bawah untuk langsung memasukkannya ke Slot Foto #1, #2, dan seterusnya. Klik lagi untuk membatalkan.
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="raw-photo-count" class="border border-[var(--line)] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1e1b16] tabular-nums">
+                                    {{ count($sessionRawPhotos) }} foto
+                                </span>
+                                <button type="button" id="refresh-raw-photos-btn"
+                                    class="border border-[var(--line-strong)] bg-white px-3 py-1 text-[11px] font-bold text-[#1e1b16] hover:bg-[#e7dfcf] cursor-pointer">
+                                    <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Muat Ulang
+                                </button>
+                            </div>
+                        </div>
+
+                        <p id="raw-gallery-hint" class="hidden border border-amber-700/30 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950"></p>
+
+                        <div id="raw-photo-empty" class="{{ count($sessionRawPhotos) > 0 ? 'hidden' : '' }} border border-dashed border-[var(--line-strong)] bg-white p-5 text-center text-xs text-[#5c5549]">
+                            Folder sesi sudah siap, menunggu foto hasil pemotretan masuk ke Google Drive. Klik <strong>Muat Ulang</strong> setelah operator selesai mengunggah, atau ketik kode foto manual di bawah.
+                        </div>
+
+                        <div id="raw-photo-grid" class="{{ count($sessionRawPhotos) > 0 ? '' : 'hidden' }} grid max-h-[420px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
+                            @foreach ($sessionRawPhotos as $rawPhoto)
+                                <button type="button"
+                                    class="raw-photo-card group relative flex flex-col overflow-hidden border border-[var(--line)] bg-white text-left transition hover:border-[#7b2631] cursor-pointer"
+                                    data-file-id="{{ $rawPhoto['id'] }}"
+                                    data-file-name="{{ $rawPhoto['name'] }}">
+                                    <div class="relative aspect-square w-full overflow-hidden bg-slate-100">
+                                        <img src="{{ $rawPhoto['thumb_url'] }}"
+                                            alt="{{ $rawPhoto['name'] }}"
+                                            loading="lazy"
+                                            class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+                                        <span class="raw-slot-badge hidden absolute left-1.5 top-1.5 bg-[#7b2631] px-2 py-0.5 text-[10px] font-bold text-white shadow-xs"></span>
+                                    </div>
+                                    <span class="truncate px-2 py-1.5 font-mono text-[11px] font-semibold text-[#1e1b16]" title="{{ $rawPhoto['name'] }}">
+                                        {{ $rawPhoto['name'] }}
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
                 <div id="photo-items-container" class="mt-5 space-y-3">
                     @foreach ($oldItems as $idx => $item)
                         <div class="photo-item-row border border-[var(--line)] bg-[#f4efe5] p-4">
@@ -272,6 +324,7 @@
                             <div class="grid gap-3 sm:grid-cols-12">
                                 <div class="sm:col-span-5">
                                     <label class="field-label text-xs">Kode / Nomor Foto di Drive *</label>
+                                    <input type="hidden" name="items[{{ $idx }}][drive_file_id]" value="{{ $item['drive_file_id'] ?? '' }}">
                                     <input type="text" name="items[{{ $idx }}][nama_file]"
                                         value="{{ $item['nama_file'] ?? '' }}"
                                         class="field-input font-mono text-sm font-medium"
@@ -409,6 +462,7 @@
             <div class="grid gap-3 sm:grid-cols-12">
                 <div class="sm:col-span-5">
                     <label class="field-label text-xs">Kode / Nomor Foto di Drive *</label>
+                    <input type="hidden" name="items[${idx}][drive_file_id]" value="">
                     <input type="text" name="items[${idx}][nama_file]" class="field-input font-mono text-sm font-medium" placeholder="Contoh: Kode ${idx + 1} / IMG_00${idx + 1}" required maxlength="255">
                 </div>
                 <div class="sm:col-span-7">
@@ -420,11 +474,57 @@
         return div;
     }
 
+    function syncGalleryBadges() {
+        const grid = document.getElementById('raw-photo-grid');
+        if (!grid) return;
+
+        const rows = Array.from(container.querySelectorAll('.photo-item-row'));
+        const chosenMap = new Map();
+
+        rows.forEach((row, index) => {
+            const idInput = row.querySelector('input[name*="[drive_file_id]"]');
+            const fileInput = row.querySelector('input[name*="[nama_file]"]');
+            const idVal = idInput?.value?.trim() || '';
+            const nameVal = fileInput?.value?.trim() || '';
+            if (idVal) {
+                chosenMap.set(idVal, index + 1);
+            } else if (nameVal) {
+                chosenMap.set('name:' + nameVal, index + 1);
+            }
+        });
+
+        grid.querySelectorAll('.raw-photo-card').forEach(card => {
+            const cid = card.getAttribute('data-file-id') || '';
+            const cname = card.getAttribute('data-file-name') || '';
+            const slotNum = chosenMap.get(cid) || chosenMap.get('name:' + cname) || null;
+            const badge = card.querySelector('.raw-slot-badge');
+
+            if (slotNum) {
+                card.classList.add('border-[#7b2631]', 'ring-2', 'ring-[#7b2631]');
+                card.classList.remove('border-[var(--line)]');
+                if (badge) {
+                    badge.textContent = 'Slot #' + slotNum;
+                    badge.classList.remove('hidden');
+                }
+            } else {
+                card.classList.remove('border-[#7b2631]', 'ring-2', 'ring-[#7b2631]');
+                card.classList.add('border-[var(--line)]');
+                if (badge) {
+                    badge.textContent = '';
+                    badge.classList.add('hidden');
+                }
+            }
+        });
+    }
+
     function updateRowIndices() {
         const rows = container.querySelectorAll('.photo-item-row');
         rows.forEach((row, index) => {
             const label = row.querySelector('.row-number');
             if (label) label.textContent = 'Slot Foto #' + (index + 1);
+
+            const idInput = row.querySelector('input[name*="[drive_file_id]"]');
+            if (idInput) idInput.name = `items[${index}][drive_file_id]`;
 
             const fileInput = row.querySelector('input[name*="[nama_file]"]');
             if (fileInput) fileInput.name = `items[${index}][nama_file]`;
@@ -443,6 +543,7 @@
         if (slotInput) {
             slotInput.value = rows.length;
         }
+        syncGalleryBadges();
     }
 
     function setSlotCount(targetCount) {
@@ -570,6 +671,134 @@
         }
     });
 
+    container.addEventListener('input', function (e) {
+        if (!e.target.matches('input[name*="[nama_file]"]')) return;
+        const row = e.target.closest('.photo-item-row');
+        const idInput = row?.querySelector('input[name*="[drive_file_id]"]');
+        if (idInput) idInput.value = '';
+        syncGalleryBadges();
+    });
+
+    // Interaksi Galeri Foto Sesi (klik foto -> otomatis isi Slot #1, #2, dst.)
+    const rawGrid = document.getElementById('raw-photo-grid');
+    const rawHint = document.getElementById('raw-gallery-hint');
+    const rawCountBadge = document.getElementById('raw-photo-count');
+    const rawEmptyBox = document.getElementById('raw-photo-empty');
+    const refreshRawBtn = document.getElementById('refresh-raw-photos-btn');
+    const rawGallerySection = document.getElementById('raw-gallery-section');
+
+    function showRawHint(msg) {
+        if (!rawHint) return;
+        if (!msg) {
+            rawHint.classList.add('hidden');
+            rawHint.textContent = '';
+            return;
+        }
+        rawHint.textContent = msg;
+        rawHint.classList.remove('hidden');
+    }
+
+    rawGrid?.addEventListener('click', function (e) {
+        const card = e.target.closest('.raw-photo-card');
+        if (!card) return;
+
+        const fileId = card.getAttribute('data-file-id') || '';
+        const fileName = card.getAttribute('data-file-name') || '';
+        const rows = Array.from(container.querySelectorAll('.photo-item-row'));
+        showRawHint('');
+
+        // Jika sudah dipilih, klik lagi untuk membatalkan
+        const existingRow = rows.find(row => {
+            const rowId = row.querySelector('input[name*="[drive_file_id]"]')?.value?.trim() || '';
+            const rowName = row.querySelector('input[name*="[nama_file]"]')?.value?.trim() || '';
+            return (fileId && rowId === fileId) || rowName === fileName;
+        });
+
+        if (existingRow) {
+            const idInput = existingRow.querySelector('input[name*="[drive_file_id]"]');
+            const fileInput = existingRow.querySelector('input[name*="[nama_file]"]');
+            if (idInput) idInput.value = '';
+            if (fileInput) fileInput.value = '';
+            syncGalleryBadges();
+            return;
+        }
+
+        const emptyRow = rows.find(row => !(row.querySelector('input[name*="[nama_file]"]')?.value?.trim()));
+        if (!emptyRow) {
+            showRawHint('Semua slot frame sudah terisi. Klik foto yang sedang terpilih untuk batal memilih, atau klik Tambah Slot.');
+            return;
+        }
+
+        const idInput = emptyRow.querySelector('input[name*="[drive_file_id]"]');
+        const fileInput = emptyRow.querySelector('input[name*="[nama_file]"]');
+        if (idInput) idInput.value = fileId;
+        if (fileInput) fileInput.value = fileName;
+        syncGalleryBadges();
+    });
+
+    refreshRawBtn?.addEventListener('click', async function () {
+        const icon = this.querySelector('i');
+        icon?.classList.add('fa-spin');
+        this.disabled = true;
+        showRawHint('');
+
+        try {
+            const res = await fetch(@json(route('edit-foto.raw-photos', $room->id_room)), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            const photos = Array.isArray(data.photos) ? data.photos : [];
+
+            if (rawCountBadge) rawCountBadge.textContent = photos.length + ' foto';
+            if (rawGrid) {
+                rawGrid.innerHTML = '';
+                photos.forEach(p => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'raw-photo-card group relative flex flex-col overflow-hidden border border-[var(--line)] bg-white text-left transition hover:border-[#7b2631] cursor-pointer';
+                    btn.setAttribute('data-file-id', p.id || '');
+                    btn.setAttribute('data-file-name', p.name || '');
+
+                    const imgWrap = document.createElement('div');
+                    imgWrap.className = 'relative aspect-square w-full overflow-hidden bg-slate-100';
+
+                    const img = document.createElement('img');
+                    img.src = p.thumb_url || '';
+                    img.alt = p.name || '';
+                    img.loading = 'lazy';
+                    img.className = 'h-full w-full object-cover transition duration-300 group-hover:scale-105';
+
+                    const badge = document.createElement('span');
+                    badge.className = 'raw-slot-badge hidden absolute left-1.5 top-1.5 bg-[#7b2631] px-2 py-0.5 text-[10px] font-bold text-white shadow-xs';
+
+                    imgWrap.appendChild(img);
+                    imgWrap.appendChild(badge);
+
+                    const caption = document.createElement('span');
+                    caption.className = 'truncate px-2 py-1.5 font-mono text-[11px] font-semibold text-[#1e1b16]';
+                    caption.title = p.name || '';
+                    caption.textContent = p.name || '';
+
+                    btn.appendChild(imgWrap);
+                    btn.appendChild(caption);
+                    rawGrid.appendChild(btn);
+                });
+
+                rawGrid.classList.toggle('hidden', photos.length === 0);
+                rawEmptyBox?.classList.toggle('hidden', photos.length > 0);
+                syncGalleryBadges();
+            }
+        } catch (err) {
+            showRawHint('Gagal memuat daftar foto dari Google Drive. Silakan coba lagi.');
+        } finally {
+            icon?.classList.remove('fa-spin');
+            this.disabled = false;
+        }
+    });
+
+    syncGalleryBadges();
+
     // Nonaktifkan paste & drop pada kolom konfirmasi nomor WhatsApp (PRD FE 6.3)
     const namaInput = document.getElementById('nama_pelanggan');
     const waInput = document.getElementById('nomor_wa');
@@ -581,6 +810,8 @@
         if (namaInput) namaInput.value = '';
         if (waInput) waInput.value = '';
         if (waConfirmInput) waConfirmInput.value = '';
+        container.querySelectorAll('input[name*="[drive_file_id]"]').forEach(el => { el.value = ''; });
+        rawGallerySection?.classList.add('hidden');
         prefillBanner?.classList.add('hidden');
         namaInput?.focus();
     });

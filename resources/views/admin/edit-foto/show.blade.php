@@ -188,18 +188,35 @@
                 {{-- Daftar Kode Foto per Slot --}}
                 <div class="mt-4 divide-y divide-slate-200 rounded-md border border-slate-200">
                     @foreach ($editRequest->items as $idx => $item)
-                        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5">
-                            <div class="flex items-center gap-3">
+                        @php
+                            $hasRawSource = !empty($item->drive_file_id) && !empty($editRequest->booking?->raw_drive_folder_id);
+                        @endphp
+                        <div class="flex flex-wrap items-center justify-between gap-3 p-3.5">
+                            <div class="flex items-center gap-3 min-w-0">
+                                @if ($hasRawSource)
+                                    <div class="h-14 w-14 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-100">
+                                        <img src="{{ route('admin.edit-foto.item.raw-thumb', [$editRequest->id_request, $item->id_item]) }}"
+                                            alt="{{ $item->nama_file }}"
+                                            class="h-full w-full object-cover" loading="lazy">
+                                    </div>
+                                @endif
                                 <span class="inline-flex h-6 w-16 shrink-0 items-center justify-center rounded bg-[#172033] text-[11px] font-bold text-white">
                                     Slot #{{ $idx + 1 }}
                                 </span>
-                                <div>
-                                    <span class="font-mono text-sm font-black text-[#172033]">{{ $item->nama_file }}</span>
+                                <div class="min-w-0">
+                                    <span class="block truncate font-mono text-sm font-black text-[#172033]">{{ $item->nama_file }}</span>
                                     @if ($item->instruksi_edit)
                                         <p class="text-xs text-slate-600">Instruksi: {{ $item->instruksi_edit }}</p>
                                     @endif
                                 </div>
                             </div>
+
+                            @if ($hasRawSource)
+                                <a href="{{ route('admin.edit-foto.item.download', [$editRequest->id_request, $item->id_item]) }}"
+                                    class="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#172033] hover:bg-slate-50">
+                                    <i class="fa-solid fa-download mr-1 text-[11px]" aria-hidden="true"></i> Unduh Asli
+                                </a>
+                            @endif
                         </div>
                     @endforeach
                 </div>

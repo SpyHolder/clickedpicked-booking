@@ -39,8 +39,14 @@ Route::post('/check-status', [BookingController::class, 'processCheckStatus'])->
 Route::post('/booking/{kode}/payment/reupload', [PaymentController::class, 'reuploadProof'])->name('booking.payment.reupload');
 
 // Edit foto dari QR (PRD 8.1)
+Route::get('/edit-foto/raw-thumb/{booking}/{fileId}', [PhotoEditController::class, 'streamRawThumbnail'])
+    ->whereNumber('booking')
+    ->where('fileId', '[A-Za-z0-9_-]+')
+    ->middleware('signed')
+    ->name('edit-foto.raw-thumb');
 Route::get('/edit-foto/sukses/{kode}', [PhotoEditController::class, 'showSuccess'])->name('edit-foto.success');
 Route::get('/edit-foto/status/{kode}', [PhotoEditController::class, 'showPublicStatus'])->name('edit-foto.status');
+Route::get('/edit-foto/{room}/raw-photos', [PhotoEditController::class, 'refreshRawPhotos'])->whereNumber('room')->name('edit-foto.raw-photos');
 Route::get('/edit-foto/{room}', [PhotoEditController::class, 'showPublicForm'])->whereNumber('room')->name('edit-foto.form');
 Route::post('/edit-foto/{room}', [PhotoEditController::class, 'storePublicRequest'])->whereNumber('room')->middleware('throttle:edit-foto')->name('edit-foto.store');
 
@@ -111,6 +117,8 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::post('/edit-foto/{editRequest}/reject', [PhotoEditController::class, 'reject'])->whereNumber('editRequest')->name('edit-foto.reject');
     Route::post('/edit-foto/{editRequest}/claim', [PhotoEditController::class, 'claim'])->whereNumber('editRequest')->name('edit-foto.claim');
     Route::post('/edit-foto/{editRequest}/upload', [PhotoEditController::class, 'uploadPhotos'])->whereNumber('editRequest')->name('edit-foto.upload');
+    Route::get('/edit-foto/{editRequest}/items/{item}/raw-thumb', [PhotoEditController::class, 'streamAdminRawItemThumb'])->whereNumber(['editRequest', 'item'])->name('edit-foto.item.raw-thumb');
+    Route::get('/edit-foto/{editRequest}/items/{item}/download', [PhotoEditController::class, 'downloadAdminRawItem'])->whereNumber(['editRequest', 'item'])->name('edit-foto.item.download');
     Route::post('/edit-foto/{editRequest}/sync-drive', [PhotoEditController::class, 'syncToDrive'])->whereNumber('editRequest')->name('edit-foto.sync-drive');
     Route::post('/edit-foto/{editRequest}/photos/{photo}/retry', [PhotoEditController::class, 'retryUpload'])->whereNumber(['editRequest', 'photo'])->name('edit-foto.photo.retry');
     Route::delete('/edit-foto/{editRequest}/photos/{photo}', [PhotoEditController::class, 'deletePhoto'])->whereNumber(['editRequest', 'photo'])->name('edit-foto.photo.destroy');
