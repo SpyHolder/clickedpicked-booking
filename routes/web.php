@@ -22,32 +22,32 @@ Route::get('/studio/{room}', [RoomController::class, 'show'])->name('studio.show
 
 // Booking Wizard (PRD 8.1)
 Route::get('/booking', [BookingController::class, 'showWizard'])->name('booking.wizard');
-Route::post('/booking/step-1', [BookingController::class, 'processStep1'])->name('booking.step1');
+Route::post('/booking/step-1', [BookingController::class, 'processStep1'])->middleware('throttle:booking')->name('booking.step1');
 Route::get('/booking/slots', [BookingController::class, 'getAvailableSlots'])->name('booking.slots');
 Route::get('/booking/step-2', [BookingController::class, 'showStep2'])->name('booking.step2');
-Route::post('/booking/step-2', [BookingController::class, 'processStep2'])->name('booking.step2.process');
+Route::post('/booking/step-2', [BookingController::class, 'processStep2'])->middleware('throttle:booking')->name('booking.step2.process');
 Route::get('/booking/{kode}/payment', [BookingController::class, 'showPayment'])->name('booking.payment');
 Route::post('/booking/{kode}/payment', [PaymentController::class, 'uploadProof'])->name('booking.payment.upload');
 Route::get('/booking/{kode}/done', [BookingController::class, 'showConfirmation'])->name('booking.done');
 Route::get('/booking/{kode}', [BookingController::class, 'showStatus'])->name('booking.status');
 
-// Cek status (PRD 8.1: /cek-status → satu kolom kode, mengarah ke status booking atau edit)
+// Cek status (PRD 8.1: /cek-status -> satu kolom kode, mengarah ke status booking atau edit)
 Route::get('/check-status', [BookingController::class, 'showCheckStatus'])->name('check-status');
-Route::post('/check-status', [BookingController::class, 'processCheckStatus'])->name('check-status.process');
+Route::post('/check-status', [BookingController::class, 'processCheckStatus'])->middleware('throttle:check-status')->name('check-status.process');
 
-// Payment re-upload bukti (Keputusan #2: payment lama → failed, buat baru)
+// Payment re-upload bukti (Keputusan #2: payment lama -> failed, buat baru)
 Route::post('/booking/{kode}/payment/reupload', [PaymentController::class, 'reuploadProof'])->name('booking.payment.reupload');
 
 // Edit foto dari QR (PRD 8.1)
 Route::get('/edit-foto/sukses/{kode}', [PhotoEditController::class, 'showSuccess'])->name('edit-foto.success');
 Route::get('/edit-foto/status/{kode}', [PhotoEditController::class, 'showPublicStatus'])->name('edit-foto.status');
 Route::get('/edit-foto/{room}', [PhotoEditController::class, 'showPublicForm'])->whereNumber('room')->name('edit-foto.form');
-Route::post('/edit-foto/{room}', [PhotoEditController::class, 'storePublicRequest'])->whereNumber('room')->name('edit-foto.store');
+Route::post('/edit-foto/{room}', [PhotoEditController::class, 'storePublicRequest'])->whereNumber('room')->middleware('throttle:edit-foto')->name('edit-foto.store');
 
 // ==================== ADMIN AUTH ====================
 
 Route::get('/admin/login', [AuthController::class, 'showLogin'])->name('admin.login');
-Route::post('/admin/login', [AuthController::class, 'login'])->name('admin.login.process');
+Route::post('/admin/login', [AuthController::class, 'login'])->middleware('throttle:admin-login')->name('admin.login.process');
 Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.logout');
 
 // ==================== ADMIN ROUTES (Protected) ====================

@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\BookingStatus;
+use App\Enums\RoomStatus;
 use App\Models\Booking;
 use App\Models\BookingDetail;
 use App\Models\RoomPackage;
-use App\Enums\BookingStatus;
 use App\Utils\PhoneNormalizer;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -41,13 +42,18 @@ class BookingService
     public function lockSlotAndCreateBooking(array $draft, array $slotData): array
     {
         return DB::transaction(function () use ($draft, $slotData) {
-            $package = RoomPackage::where('id_package', $draft['id_package'])
+            $package = RoomPackage::with('room')
+                ->where('id_package', $draft['id_package'])
                 ->where('id_room', $draft['id_room'])
                 ->where('is_active', true)
                 ->first();
 
-            if (!$package) {
-                return ['success' => false, 'message' => 'Paket tidak ditemukan atau tidak aktif', 'booking' => null];
+            if (!$package || !$package->room || $package->room->status !== RoomStatus::AKTIF || $package->room->isPhotoBooth()) {
+                return ['success' => false, 'message' => 'Studio atau paket tidak ditemukan atau tidak aktif', 'booking' => null];
+            }
+
+            if ((int) ($slotData['jumlah_orang'] ?? 0) > (int) $package->room->kapasitas) {
+                return ['success' => false, 'message' => "Jumlah peserta maksimal {$package->room->kapasitas} orang sesuai kapasitas studio.", 'booking' => null];
             }
 
             $tanggalSesi = $slotData['tanggal_sesi'];
@@ -55,6 +61,14 @@ class BookingService
             $jamSelesai = Carbon::createFromFormat('H:i', $jamMulai)
                 ->addMinutes($package->durasi_menit)
                 ->format('H:i');
+
+            if ($jamMulai < '08:00' || $jamSelesai > '21:00') {
+                return ['success' => false, 'message' => 'Jam sesi harus berada dalam jam operasional studio (08:00 - 21:00).', 'booking' => null];
+            }
+
+            if ($tanggalSesi === now()->toDateString() && $jamMulai <= now()->format('H:i')) {
+                return ['success' => false, 'message' => 'Jam sesi yang dipilih sudah terlewat untuk hari ini.', 'booking' => null];
+            }
 
             // Cek bentrok dengan lockForUpdate (PRD 7.1.5)
             $conflict = BookingDetail::where('id_room', $draft['id_room'])
@@ -113,6 +127,12 @@ class BookingService
         $package = RoomPackage::find($packageId);
         if (!$package) return [];
 
+        $today = now()->toDateString();
+        $maxDate = now()->addDays(90)->toDateString();
+        if ($date < $today || $date > $maxDate) {
+            return [];
+        }
+
         $durasiMenit = $package->durasi_menit;
 
         // Slot booking yang sudah ada (pending/confirmed)
@@ -128,21 +148,24 @@ class BookingService
             ->get()
             ->toArray();
 
-        // Generate slot mulai 08:00 sampai 21:00 (contoh, bisa dikonfigurasi)
+        // Generate slot mulai 08:00 sampai 21:00
         $slots = [];
         $start = Carbon::createFromFormat('H:i', '08:00');
         $end = Carbon::createFromFormat('H:i', '21:00');
+        $nowTime = now()->format('H:i');
 
         while ($start->copy()->addMinutes($durasiMenit)->lte($end)) {
             $slotStart = $start->format('H:i');
             $slotEnd = $start->copy()->addMinutes($durasiMenit)->format('H:i');
 
-            // Cek apakah bentrok
-            $isAvailable = true;
-            foreach ($bookedSlots as $booked) {
-                if ($slotStart < $booked['jam_selesai'] && $slotEnd > $booked['jam_mulai']) {
-                    $isAvailable = false;
-                    break;
+            // Cek apakah jam sudah terlewat hari ini atau bentrok
+            $isAvailable = !($date === $today && $slotStart <= $nowTime);
+            if ($isAvailable) {
+                foreach ($bookedSlots as $booked) {
+                    if ($slotStart < $booked['jam_selesai'] && $slotEnd > $booked['jam_mulai']) {
+                        $isAvailable = false;
+                        break;
+                    }
                 }
             }
 
