@@ -129,11 +129,6 @@ class Room extends Model
         return $this->hasMany(RoomImage::class, 'id_room', 'id_room');
     }
 
-    public function packages()
-    {
-        return $this->hasMany(RoomPackage::class, 'id_room', 'id_room');
-    }
-
     public function bookingDetails()
     {
         return $this->hasMany(BookingDetail::class, 'id_room', 'id_room');

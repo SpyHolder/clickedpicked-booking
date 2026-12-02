@@ -536,7 +536,6 @@ class GoogleDriveIntegrationTest extends TestCase
             BookingDetail::create([
                 'id_booking' => $booking->id_booking,
                 'id_room' => $room->id_room,
-                'id_package' => null,
                 'tanggal_sesi' => now()->toDateString(),
                 'jam_mulai' => '10:00',
                 'jam_selesai' => '10:08',

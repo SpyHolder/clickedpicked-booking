@@ -10,7 +10,6 @@ class BookingDetail extends Model
     protected $fillable = [
         'id_booking',
         'id_room',
-        'id_package',
         'tanggal_sesi',
         'jam_mulai',
         'jam_selesai',
@@ -35,6 +34,5 @@ class BookingDetail extends Model
     }
     public function booking() { return $this->belongsTo(Booking::class, 'id_booking', 'id_booking'); }
     public function room() { return $this->belongsTo(Room::class, 'id_room', 'id_room'); }
-    public function package() { return $this->belongsTo(RoomPackage::class, 'id_package', 'id_package'); }
     public function photoEditRequests() { return $this->hasMany(PhotoEditRequest::class, 'id_detail', 'id_detail'); }
 }

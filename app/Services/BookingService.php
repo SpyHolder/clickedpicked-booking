@@ -110,7 +110,6 @@ class BookingService
             BookingDetail::create([
                 'id_booking' => $booking->id_booking,
                 'id_room' => $room->id_room,
-                'id_package' => null,
                 'tanggal_sesi' => $tanggalSesi,
                 'jam_mulai' => $jamMulai,
                 'jam_selesai' => $jamSelesai,
@@ -227,7 +226,7 @@ class BookingService
      */
     public function getBookingByCode(string $code): ?Booking
     {
-        return Booking::with(['details.room', 'details.package', 'payments'])
+        return Booking::with(['details.room', 'payments'])
             ->where('kode_booking', $code)
             ->first();
     }

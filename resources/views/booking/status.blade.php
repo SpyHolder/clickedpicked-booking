@@ -122,13 +122,6 @@
                                 Rp {{ number_format($firstDetail->harga_satuan, 0, ',', '.') }} / orang · Sesi {{ $firstDetail->room?->sessionDurationMenit() ?? 8 }} mnt (jeda {{ $firstDetail->room?->slotIntervalMenit() ?? 30 }} mnt)
                             </strong>
                         </div>
-                    @elseif ($firstDetail->package)
-                        <div class="t-row">
-                            <span class="text-[#5c5549]">Paket &amp; Durasi</span>
-                            <strong class="font-medium text-[#1e1b16]">
-                                {{ $firstDetail->package->tipe_harga }} ({{ $firstDetail->package->durasi_menit }} menit)
-                            </strong>
-                        </div>
                     @endif
                     <div class="t-row">
                         <span class="text-[#5c5549]">Tanggal &amp; Jam Sesi</span>

@@ -11,7 +11,6 @@ use App\Models\BookingDetail;
 use App\Models\EditedPhoto;
 use App\Models\PhotoEditRequest;
 use App\Models\Room;
-use App\Models\RoomPackage;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -23,7 +22,6 @@ class PhotoEditTest extends TestCase
 
     private Admin $admin;
     private Room $activeRoom;
-    private RoomPackage $package;
 
     protected function setUp(): void
     {
@@ -39,19 +37,13 @@ class PhotoEditTest extends TestCase
 
         $this->activeRoom = Room::create([
             'nama_room' => 'Studio Utama',
-            'jenis_room' => 'Indoor',
+            'jenis_room' => 'photo_studio',
             'deskripsi' => 'Studio self-photo indoor',
             'kapasitas' => 6,
+            'harga_per_orang' => 30000,
+            'durasi_menit' => 8,
+            'jeda_booking_menit' => 30,
             'status' => RoomStatus::AKTIF->value,
-        ]);
-
-        $this->package = RoomPackage::create([
-            'id_room' => $this->activeRoom->id_room,
-            'harga' => 150000,
-            'tipe_harga' => 'per_sesi',
-            'durasi_menit' => 60,
-            'deskripsi_benefit' => 'Sesi 60 menit',
-            'is_active' => true,
         ]);
     }
 
@@ -69,12 +61,12 @@ class PhotoEditTest extends TestCase
         $detail = BookingDetail::create([
             'id_booking' => $booking->id_booking,
             'id_room' => $this->activeRoom->id_room,
-            'id_package' => $this->package->id_package,
             'tanggal_sesi' => now()->toDateString(),
             'jam_mulai' => now()->subHour()->format('H:i'),
             'jam_selesai' => now()->format('H:i'),
             'jumlah_orang' => 2,
-            'harga' => 150000,
+            'harga_satuan' => 30000,
+            'harga' => 60000,
         ]);
 
         $payload = [
@@ -382,7 +374,6 @@ class PhotoEditTest extends TestCase
             BookingDetail::create([
                 'id_booking' => $prevBooking->id_booking,
                 'id_room' => $this->activeRoom->id_room,
-                'id_package' => null,
                 'tanggal_sesi' => now()->toDateString(),
                 'jam_mulai' => '09:00',
                 'jam_selesai' => '09:08',
@@ -404,7 +395,6 @@ class PhotoEditTest extends TestCase
             $activeDetail = BookingDetail::create([
                 'id_booking' => $activeBooking->id_booking,
                 'id_room' => $this->activeRoom->id_room,
-                'id_package' => null,
                 'tanggal_sesi' => now()->toDateString(),
                 'jam_mulai' => '10:00',
                 'jam_selesai' => '10:08',
@@ -467,7 +457,6 @@ class PhotoEditTest extends TestCase
             BookingDetail::create([
                 'id_booking' => $pendingBooking->id_booking,
                 'id_room' => $this->activeRoom->id_room,
-                'id_package' => null,
                 'tanggal_sesi' => now()->toDateString(),
                 'jam_mulai' => '10:00',
                 'jam_selesai' => '10:08',
@@ -488,7 +477,6 @@ class PhotoEditTest extends TestCase
             BookingDetail::create([
                 'id_booking' => $tomorrowBooking->id_booking,
                 'id_room' => $this->activeRoom->id_room,
-                'id_package' => null,
                 'tanggal_sesi' => now()->addDay()->toDateString(),
                 'jam_mulai' => '10:00',
                 'jam_selesai' => '10:08',
@@ -524,7 +512,6 @@ class PhotoEditTest extends TestCase
             $detail = BookingDetail::create([
                 'id_booking' => $booking->id_booking,
                 'id_room' => $this->activeRoom->id_room,
-                'id_package' => null,
                 'tanggal_sesi' => now()->addDay()->toDateString(),
                 'jam_mulai' => '08:30',
                 'jam_selesai' => '08:38',

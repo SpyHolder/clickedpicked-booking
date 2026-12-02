@@ -10,6 +10,7 @@ use App\Models\BookingDetail;
 use App\Models\Room;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class PerPersonStudioBookingTest extends TestCase
@@ -101,7 +102,12 @@ class PerPersonStudioBookingTest extends TestCase
         $this->assertEquals(30000, (int) $booking->total_harga);
 
         $detail = BookingDetail::where('id_booking', $booking->id_booking)->firstOrFail();
-        $this->assertNull($detail->id_package);
+        $this->assertFalse(Schema::hasTable('room_packages'));
+        $this->assertFalse(Schema::hasTable('delivery_items'));
+        $this->assertFalse(Schema::hasTable('users'));
+        $this->assertFalse(Schema::hasTable('password_reset_tokens'));
+        $this->assertFalse(Schema::hasColumn('booking_details', 'id_package'));
+        $this->assertFalse(Schema::hasColumn('payments', 'id_request'));
         $this->assertEquals(1, $detail->jumlah_orang);
         $this->assertEquals(30000, (int) $detail->harga_satuan);
         $this->assertEquals(30000, (int) $detail->harga);

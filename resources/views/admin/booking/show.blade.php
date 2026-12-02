@@ -66,8 +66,6 @@
                             <p class="mt-1 text-xs text-slate-600">
                                 @if ($detail->harga_satuan !== null)
                                     Tarif: {{ $detail->jumlah_orang }} orang × Rp {{ number_format($detail->harga_satuan, 0, ',', '.') }} = <strong class="text-[#172033]">Rp {{ number_format($detail->harga, 0, ',', '.') }}</strong>
-                                @elseif ($detail->package)
-                                    Paket: {{ $detail->package->tipe_harga }} ({{ $detail->package->durasi_menit }} menit)
                                 @else
                                     Total Sesi: Rp {{ number_format($detail->harga, 0, ',', '.') }}
                                 @endif

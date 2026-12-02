@@ -6,7 +6,7 @@
     try {
         if (\Illuminate\Support\Facades\Schema::hasTable('rooms')) {
             $rooms = \App\Models\Room::where('status', 'aktif')
-                ->with(['images', 'packages' => fn ($q) => $q->where('is_active', true)])
+                ->with(['images'])
                 ->orderBy('cabang')
                 ->orderBy('nama_room')
                 ->get();

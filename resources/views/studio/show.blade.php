@@ -36,7 +36,7 @@
             </div>
         </div>
 
-        {{-- 7/5 Architectural Split: Left Photograph & Specs, Right Packages / Walk-In Panel --}}
+        {{-- 7/5 Architectural Split: Left Photograph & Specs, Right Pricing / Walk-In Panel --}}
         <div class="mt-8 grid gap-10 lg:grid-cols-12 items-start">
 
             {{-- Left Column (Cols 1-7): Clean Photograph & Ruled Specifications --}}
@@ -87,7 +87,7 @@
                 </div>
             </div>
 
-            {{-- Right Column (Cols 8-12): Packages List or Walk-In Notice on --g-alt surface --}}
+            {{-- Right Column (Cols 8-12): Tarif Per Orang or Walk-In Notice on --g-alt surface --}}
             <div class="lg:col-span-5 ground-surface border border-[var(--line)] p-7 sm:p-9">
                 @if ($isBooth)
                     <span class="status-badge bg-[#1e1b16] text-[#f4efe5]">

@@ -227,7 +227,7 @@ class BookingController extends Controller
      */
     public function adminShow(int $booking): View
     {
-        $bookingModel = \App\Models\Booking::with(['details.room', 'details.package', 'payments.verifier'])
+        $bookingModel = \App\Models\Booking::with(['details.room', 'payments.verifier'])
             ->find($booking);
 
         if (!$bookingModel) {

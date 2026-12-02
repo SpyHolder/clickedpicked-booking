@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\PackageRequest;
 use App\Http\Requests\RoomRequest;
 use App\Services\QrCodeService;
 use App\Services\RoomService;
@@ -134,50 +133,6 @@ class RoomController extends Controller
 
         $label = $roomModel->status->label();
         return back()->with('success', "Status studio diubah menjadi {$label}");
-    }
-
-    // ── Paket ──
-
-    /**
-     * Daftar paket per studio (admin).
-     */
-    public function showPackages(int $room): View
-    {
-        $roomModel = $this->roomService->getRoomById($room);
-
-        if (!$roomModel) {
-            abort(404, 'Studio tidak ditemukan');
-        }
-
-        return view('admin.studio.packages', [
-            'room' => $roomModel,
-            'packages' => $this->roomService->getAllPackages($room),
-        ]);
-    }
-
-    /**
-     * Buat paket baru.
-     */
-    public function storePackage(int $room, PackageRequest $request): RedirectResponse
-    {
-        $this->roomService->createPackage($room, $request->validated());
-
-        return redirect()->route('admin.studio.packages', $room)
-            ->with('success', 'Paket berhasil dibuat');
-    }
-
-    /**
-     * Update paket (termasuk toggle is_active).
-     */
-    public function updatePackage(int $room, int $package, PackageRequest $request): RedirectResponse
-    {
-        $result = $this->roomService->updatePackage($package, $request->validated());
-
-        if (!$result) {
-            return back()->with('error', 'Paket tidak ditemukan');
-        }
-
-        return back()->with('success', 'Paket berhasil diperbarui');
     }
 
     // ── Gambar ──

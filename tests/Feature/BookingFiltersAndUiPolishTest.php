@@ -8,7 +8,6 @@ use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\BookingDetail;
 use App\Models\Room;
-use App\Models\RoomPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -19,7 +18,6 @@ class BookingFiltersAndUiPolishTest extends TestCase
 
     private Admin $admin;
     private Room $studio;
-    private RoomPackage $package;
 
     protected function setUp(): void
     {
@@ -38,15 +36,10 @@ class BookingFiltersAndUiPolishTest extends TestCase
             'cabang' => 'batu_lima',
             'jenis_room' => 'photo_studio',
             'kapasitas' => 8,
+            'harga_per_orang' => 30000,
+            'durasi_menit' => 8,
+            'jeda_booking_menit' => 30,
             'status' => RoomStatus::AKTIF->value,
-        ]);
-
-        $this->package = RoomPackage::create([
-            'id_room' => $this->studio->id_room,
-            'harga' => 120000,
-            'tipe_harga' => 'per_sesi',
-            'durasi_menit' => 30,
-            'is_active' => true,
         ]);
     }
 
@@ -63,12 +56,13 @@ class BookingFiltersAndUiPolishTest extends TestCase
         BookingDetail::create([
             'id_booking' => $booking1->id_booking,
             'id_room' => $this->studio->id_room,
-            'id_package' => $this->package->id_package,
             'tanggal_sesi' => now()->addDays(2)->toDateString(),
             'jam_mulai' => '10:00',
-            'jam_selesai' => '10:30',
+            'jam_selesai' => '10:08',
+            'jam_blok_selesai' => '10:30',
             'jumlah_orang' => 2,
-            'harga' => 120000,
+            'harga_satuan' => 30000,
+            'harga' => 60000,
         ]);
 
         $booking2 = Booking::create([
@@ -77,17 +71,18 @@ class BookingFiltersAndUiPolishTest extends TestCase
             'no_hp_pelanggan' => '6281399990000',
             'tanggal_booking' => now()->toDateString(),
             'status_booking' => BookingStatus::CONFIRMED->value,
-            'total_harga' => 120000,
+            'total_harga' => 90000,
         ]);
         BookingDetail::create([
             'id_booking' => $booking2->id_booking,
             'id_room' => $this->studio->id_room,
-            'id_package' => $this->package->id_package,
             'tanggal_sesi' => now()->addDays(10)->toDateString(),
             'jam_mulai' => '14:00',
-            'jam_selesai' => '14:30',
+            'jam_selesai' => '14:08',
+            'jam_blok_selesai' => '14:30',
             'jumlah_orang' => 3,
-            'harga' => 120000,
+            'harga_satuan' => 30000,
+            'harga' => 90000,
         ]);
 
         // Filter berdasarkan pencarian nama/kode

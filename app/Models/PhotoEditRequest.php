@@ -107,9 +107,4 @@ class PhotoEditRequest extends Model
     {
         return $this->hasMany(PhotoDelivery::class, 'id_request', 'id_request');
     }
-
-    public function payments()
-    {
-        return $this->hasMany(Payment::class, 'id_request', 'id_request');
-    }
 }

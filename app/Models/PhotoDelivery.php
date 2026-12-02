@@ -10,5 +10,4 @@ class PhotoDelivery extends Model
     protected function casts(){return['status_pengiriman'=>DeliveryStatus::class,'sent_at'=>'datetime','delivered_at'=>'datetime','read_at'=>'datetime'];}
     public function request(){return $this->belongsTo(PhotoEditRequest::class,'id_request','id_request');}
     public function admin(){return $this->belongsTo(Admin::class,'id_admin','id_admin');}
-    public function items(){return $this->hasMany(DeliveryItem::class,'id_delivery','id_delivery');}
 }

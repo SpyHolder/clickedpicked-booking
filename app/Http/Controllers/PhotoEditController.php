@@ -339,7 +339,7 @@ class PhotoEditController extends Controller
             'room',
             'frame',
             'booking',
-            'detail.package',
+            'detail',
             'items',
             'editedPhotos.item',
             'statusLogs' => fn ($q) => $q->with('admin')->orderByDesc('changed_at'),
