@@ -70,29 +70,6 @@
         </div>
     @endif
 
-    {{-- Banner Pelanggan Kembali (PRD 7.4) --}}
-    @if (!empty($returningCustomer['is_returning']))
-        <div class="rounded-lg border border-indigo-200 bg-indigo-50/70 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="text-xs font-bold text-indigo-950">
-                    <i class="fa-solid fa-star text-amber-500 mr-1"></i> Pelanggan kembali: {{ $returningCustomer['request_count'] }} request dan {{ $returningCustomer['booking_count'] }} booking sebelumnya
-                </p>
-            </div>
-            @if (!empty($returningCustomer['recent_items']))
-                <div class="mt-2.5 flex flex-wrap gap-1.5">
-                    @foreach ($returningCustomer['recent_items'] as $ri)
-                        <a href="{{ $ri['url'] }}" class="inline-flex items-center gap-1.5 rounded border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-900 hover:bg-indigo-100">
-                            <span class="font-mono font-bold">{{ $ri['kode'] }}</span>
-                            <span class="text-slate-400">·</span>
-                            <span>{{ $ri['status'] }}</span>
-                            <span class="text-slate-400">({{ $ri['tanggal']?->format('d/m/y') }})</span>
-                        </a>
-                    @endforeach
-                </div>
-            @endif
-        </div>
-    @endif
-
     <div class="grid gap-6 lg:grid-cols-3">
         {{-- Kolom Kiri (2/3): Data Pelanggan, Detail Frame & Slot Foto, dan Panel Upload Hasil Edit --}}
         <div class="space-y-6 lg:col-span-2">

@@ -606,59 +606,6 @@ class PhotoEditService
     }
 
     /**
-     * Lookup Pelanggan Kembali (PRD 7.4).
-     */
-    public function getReturningCustomerInfo(string $normalizedPhone, ?int $excludeRequestId = null, ?int $excludeBookingId = null): array
-    {
-        $prevRequestsQuery = PhotoEditRequest::where('nomor_wa', $normalizedPhone);
-        if ($excludeRequestId) {
-            $prevRequestsQuery->where('id_request', '!=', $excludeRequestId);
-        }
-        $requestCount = (clone $prevRequestsQuery)->count();
-        $recentRequests = $prevRequestsQuery->orderByDesc('created_at')->limit(5)->get();
-
-        $prevBookingsQuery = Booking::where('no_hp_pelanggan', $normalizedPhone);
-        if ($excludeBookingId) {
-            $prevBookingsQuery->where('id_booking', '!=', $excludeBookingId);
-        }
-        $bookingCount = (clone $prevBookingsQuery)->count();
-        $recentBookings = $prevBookingsQuery->orderByDesc('created_at')->limit(5)->get();
-
-        $combined = collect();
-
-        foreach ($recentRequests as $req) {
-            $combined->push([
-                'type' => 'edit',
-                'kode' => $req->kode_request,
-                'status' => $req->status_edit instanceof EditStatus ? $req->status_edit->label() : (string) $req->status_edit,
-                'color' => $req->status_edit instanceof EditStatus ? $req->status_edit->color() : 'slate',
-                'tanggal' => $req->created_at,
-                'url' => route('admin.edit-foto.show', $req->id_request),
-            ]);
-        }
-
-        foreach ($recentBookings as $bk) {
-            $combined->push([
-                'type' => 'booking',
-                'kode' => $bk->kode_booking,
-                'status' => $bk->status_booking instanceof BookingStatus ? $bk->status_booking->label() : (string) $bk->status_booking,
-                'color' => $bk->status_booking instanceof BookingStatus ? $bk->status_booking->color() : 'slate',
-                'tanggal' => $bk->created_at,
-                'url' => route('admin.booking.show', $bk->id_booking),
-            ]);
-        }
-
-        $recentItems = $combined->sortByDesc('tanggal')->take(5)->values()->all();
-
-        return [
-            'is_returning' => ($requestCount + $bookingCount) > 0,
-            'request_count' => $requestCount,
-            'booking_count' => $bookingCount,
-            'recent_items' => $recentItems,
-        ];
-    }
-
-    /**
      * Koreksi data pelanggan saat status masih menunggu_verifikasi (PRD 7.4 / 8.2).
      */
     public function updateCustomerData(PhotoEditRequest $editRequest, array $data): array

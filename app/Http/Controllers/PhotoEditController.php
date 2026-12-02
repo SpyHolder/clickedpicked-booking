@@ -194,12 +194,6 @@ class PhotoEditController extends Controller
             abort(404, 'Request edit foto tidak ditemukan');
         }
 
-        $returningCustomer = $this->photoEditService->getReturningCustomerInfo(
-            $model->nomor_wa,
-            $model->id_request,
-            $model->id_booking
-        );
-
         $waTemplate = Setting::getValue(
             'wa_template_edit_delivery',
             'Halo {nama}, hasil edit foto & frame Anda ({kode_request}) sudah selesai. Silakan cek & unduh di: {link_drive}'
@@ -215,7 +209,6 @@ class PhotoEditController extends Controller
 
         return view('admin.edit-foto.show', [
             'editRequest' => $model,
-            'returningCustomer' => $returningCustomer,
             'defaultWaMessage' => $defaultWaMessage,
             'driveConfigured' => app(DriveStorage::class)->isConfigured(),
         ]);

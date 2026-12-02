@@ -266,45 +266,6 @@ class PhotoEditTest extends TestCase
         $this->assertEquals($admin2->id_admin, $editRequest->handled_by);
     }
 
-    public function test_returning_customer_banner_displays_on_admin_detail(): void
-    {
-        // Buat 1 booking & 1 request sebelumnya dengan nomor WA yang sama
-        Booking::create([
-            'kode_booking' => 'BK-PREV0001',
-            'nama_pelanggan' => 'Putri',
-            'no_hp_pelanggan' => '6281299998888',
-            'tanggal_booking' => now()->subDays(5)->toDateString(),
-            'status_booking' => BookingStatus::DONE->value,
-            'total_harga' => 150000,
-        ]);
-
-        PhotoEditRequest::create([
-            'kode_request' => 'ED-PREV0001',
-            'id_room' => $this->activeRoom->id_room,
-            'sumber' => 'qr',
-            'nama_pelanggan' => 'Putri',
-            'nomor_wa' => '6281299998888',
-            'status_edit' => EditStatus::DIKIRIM->value,
-        ]);
-
-        $currentReq = PhotoEditRequest::create([
-            'kode_request' => 'ED-CURR0002',
-            'id_room' => $this->activeRoom->id_room,
-            'sumber' => 'qr',
-            'nama_pelanggan' => 'Putri',
-            'nomor_wa' => '6281299998888',
-            'status_edit' => EditStatus::MENUNGGU_VERIFIKASI->value,
-        ]);
-
-        $res = $this->actingAs($this->admin, 'admin')
-            ->get(route('admin.edit-foto.show', $currentReq->id_request));
-
-        $res->assertStatus(200);
-        $res->assertSee('Pelanggan kembali: 1 request dan 1 booking sebelumnya');
-        $res->assertSee('BK-PREV0001');
-        $res->assertSee('ED-PREV0001');
-    }
-
     public function test_frame_selection_and_admin_photo_upload_and_wa_delivery(): void
     {
         \Illuminate\Support\Facades\Storage::fake('public');
