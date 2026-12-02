@@ -7,6 +7,7 @@ use App\Enums\RoomStatus;
 use App\Http\Requests\AdminEditFotoRequest;
 use App\Http\Requests\PublicEditFotoRequest;
 use App\Models\Booking;
+use App\Models\BookingDetail;
 use App\Models\EditRequestItem;
 use App\Models\Frame;
 use App\Models\PhotoEditRequest;
@@ -14,7 +15,6 @@ use App\Models\Room;
 use App\Models\Setting;
 use App\Services\PhotoEditService;
 use App\Utils\PhoneNormalizer;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,13 +52,8 @@ class PhotoEditController extends Controller
             ? $this->photoEditService->findCurrentSessionForQrPrefill($roomModel)
             : null;
 
-        $drive = app(DriveStorage::class);
-        $rawFolderId = ($roomModel->status === RoomStatus::AKTIF && $drive->isConfigured())
-            ? $drive->getRawFolderId()
-            : '';
-
-        $hasRawFolder = $rawFolderId !== '';
-        $rawPhotos = $hasRawFolder ? $this->buildSignedRawPhotos($rawFolderId) : [];
+        $hasRawFolder = !empty($prefillBooking?->booking?->raw_drive_folder_id);
+        $rawPhotos = $this->buildSignedRawPhotos($prefillBooking);
 
         return view('edit-foto.form', [
             'room' => $roomModel,
@@ -71,7 +66,7 @@ class PhotoEditController extends Controller
     }
 
     /**
-     * Endpoint JSON untuk memuat ulang daftar thumbnail foto mentah dari folder bersama di halaman QR.
+     * Endpoint JSON untuk memuat ulang daftar thumbnail foto mentah sesi aktif di halaman QR.
      */
     public function refreshRawPhotos(int $room): JsonResponse
     {
@@ -81,30 +76,29 @@ class PhotoEditController extends Controller
         }
 
         $prefillBooking = $this->photoEditService->findCurrentSessionForQrPrefill($roomModel);
-        $drive = app(DriveStorage::class);
-        $rawFolderId = $drive->isConfigured() ? $drive->getRawFolderId() : '';
-        $hasRawFolder = $rawFolderId !== '';
+        $hasRawFolder = !empty($prefillBooking?->booking?->raw_drive_folder_id);
 
         return response()->json([
             'success' => true,
             'has_session' => $prefillBooking !== null,
             'has_raw_folder' => $hasRawFolder,
-            'photos' => $hasRawFolder ? $this->buildSignedRawPhotos($rawFolderId, forceRefresh: true) : [],
+            'photos' => $this->buildSignedRawPhotos($prefillBooking, forceRefresh: true),
         ]);
     }
 
     /**
      * Proxy thumbnail foto mentah dari folder private Google Drive memakai Signed URL.
      */
-    public function streamRawThumbnail(string $fileId): Response
+    public function streamRawThumbnail(int $booking, string $fileId): Response
     {
-        $drive = app(DriveStorage::class);
-        $rawFolderId = $drive->isConfigured() ? $drive->getRawFolderId() : '';
+        $bookingModel = Booking::find($booking);
+        $rawFolderId = (string) ($bookingModel?->raw_drive_folder_id ?? '');
 
         if ($rawFolderId === '') {
             abort(404);
         }
 
+        $drive = app(DriveStorage::class);
         $image = $drive->fetchImageThumbnail($fileId, $rawFolderId);
 
         if (!$image) {
@@ -156,11 +150,13 @@ class PhotoEditController extends Controller
     }
 
     /**
-     * @return list<array{id: string, name: string, created_at_label: ?string, is_today: bool, thumb_url: string}>
+     * @return list<array{id: string, name: string, thumb_url: string}>
      */
-    private function buildSignedRawPhotos(string $rawFolderId, bool $forceRefresh = false): array
+    private function buildSignedRawPhotos(?BookingDetail $prefillDetail, bool $forceRefresh = false): array
     {
-        if ($rawFolderId === '') {
+        $booking = $prefillDetail?->booking;
+        $rawFolderId = (string) ($booking?->raw_drive_folder_id ?? '');
+        if (!$booking || $rawFolderId === '') {
             return [];
         }
 
@@ -173,6 +169,7 @@ class PhotoEditController extends Controller
             $files = $drive->listFolderImages($rawFolderId, $forceRefresh);
         } catch (\Throwable $e) {
             Log::warning('Gagal mengambil daftar foto mentah dari Google Drive.', [
+                'id_booking' => $booking->id_booking,
                 'raw_folder_id' => $rawFolderId,
                 'error' => $e->getMessage(),
             ]);
@@ -180,30 +177,13 @@ class PhotoEditController extends Controller
         }
 
         $expiresAt = now()->addMinutes(90);
-        $todayJakarta = now('Asia/Jakarta')->toDateString();
 
-        return array_map(static function (array $file) use ($expiresAt, $todayJakarta) {
-            $createdAtLabel = null;
-            $isToday = false;
-
-            if (!empty($file['created_time'])) {
-                try {
-                    $dt = Carbon::parse($file['created_time'])->timezone('Asia/Jakarta');
-                    $isToday = $dt->toDateString() === $todayJakarta;
-                    $createdAtLabel = $isToday
-                        ? 'Hari ini · ' . $dt->format('H:i')
-                        : $dt->translatedFormat('d M') . ' · ' . $dt->format('H:i');
-                } catch (\Throwable) {
-                    $createdAtLabel = null;
-                }
-            }
-
+        return array_map(static function (array $file) use ($booking, $expiresAt) {
             return [
                 'id' => $file['id'],
                 'name' => $file['name'],
-                'created_at_label' => $createdAtLabel,
-                'is_today' => $isToday,
                 'thumb_url' => URL::temporarySignedRoute('edit-foto.raw-thumb', $expiresAt, [
+                    'booking' => $booking->id_booking,
                     'fileId' => $file['id'],
                 ]),
             ];
@@ -215,8 +195,8 @@ class PhotoEditController extends Controller
      */
     private function resolveAdminRawItem(int $editRequest, int $item): array
     {
-        $drive = app(DriveStorage::class);
-        $rawFolderId = $drive->isConfigured() ? $drive->getRawFolderId() : '';
+        $model = PhotoEditRequest::with('booking')->find($editRequest);
+        $rawFolderId = (string) ($model?->booking?->raw_drive_folder_id ?? '');
 
         $itemModel = EditRequestItem::where('id_request', $editRequest)
             ->where('id_item', $item)
@@ -386,14 +366,10 @@ class PhotoEditController extends Controller
             (string) $waTemplate
         );
 
-        $drive = app(DriveStorage::class);
-        $driveConfigured = $drive->isConfigured();
-
         return view('admin.edit-foto.show', [
             'editRequest' => $model,
             'defaultWaMessage' => $defaultWaMessage,
-            'driveConfigured' => $driveConfigured,
-            'hasSharedRawFolder' => $driveConfigured && $drive->getRawFolderId() !== '',
+            'driveConfigured' => app(DriveStorage::class)->isConfigured(),
         ]);
     }
 

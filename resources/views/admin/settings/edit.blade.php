@@ -70,7 +70,7 @@
             </div>
 
             <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Folder Bersama Foto Mentah / Raw Studio (Private)</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Folder Induk Foto Mentah / Raw Studio (Private)</p>
                 <form method="POST" action="{{ route('admin.settings.google-drive.raw-folder') }}" class="flex flex-wrap items-center gap-2">
                     @csrf
                     @method('PATCH')
@@ -83,7 +83,7 @@
                     </button>
                 </form>
                 <p class="text-[11px] text-slate-500">
-                    Satu folder <strong>private</strong> bersama berisi seluruh foto mentah berbagai sesi tanpa subfolder per booking. Pelanggan memilih foto langsung di halaman QR via pratinjau aman.
+                    Dipisah dari folder hasil edit. Otomatis tersusun bertingkat: <code>Room / DD-MM-YYYY / Nama Client - BK-XXXX</code> (<strong>private</strong>) untuk galeri QR khusus sesi masing-masing.
                     @if ($driveRawFolderId !== '')
                         <a href="https://drive.google.com/drive/folders/{{ $driveRawFolderId }}" target="_blank" rel="noopener noreferrer" class="ml-1 font-bold text-[#7b2631] hover:underline">Buka Folder Raw</a>
                     @endif

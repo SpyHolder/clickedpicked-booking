@@ -2,6 +2,7 @@
 
 namespace App\Contracts;
 
+use App\Models\Booking;
 use App\Models\PhotoEditRequest;
 
 interface DriveStorage
@@ -12,9 +13,17 @@ interface DriveStorage
     public function isConfigured(): bool;
 
     /**
-     * Ambil ID folder private bersama untuk seluruh foto mentah (raw studio) tanpa subfolder per booking.
+     * Ambil ID folder induk private untuk seluruh foto mentah studio.
      */
     public function getRawFolderId(): string;
+
+    /**
+     * Buat atau ambil folder private bertingkat untuk foto mentah client:
+     * Folder Raw Induk -> {Nama Room} -> {DD-MM-YYYY} -> {Nama Client} - {Kode Booking}.
+     *
+     * @return array{folder_id: string, folder_url: string}
+     */
+    public function ensureBookingRawFolder(Booking $booking): array;
 
     /**
      * Buat atau ambil folder Google Drive khusus untuk satu request edit foto (izin baca via link).

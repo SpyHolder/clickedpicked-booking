@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\DriveStorage;
 use App\Enums\BookingStatus;
 use App\Http\Requests\BookingStep1Request;
 use App\Http\Requests\BookingStep2Request;
@@ -233,9 +234,37 @@ class BookingController extends Controller
             abort(404, 'Booking tidak ditemukan');
         }
 
+        $drive = app(DriveStorage::class);
+        $driveConfigured = $drive->isConfigured();
+        $rawPhotoCount = null;
+        if ($driveConfigured && !empty($bookingModel->raw_drive_folder_id)) {
+            try {
+                $rawPhotoCount = count($drive->listFolderImages((string) $bookingModel->raw_drive_folder_id));
+            } catch (\Throwable) {
+                $rawPhotoCount = null;
+            }
+        }
+
         return view('admin.booking.show', [
             'booking' => $bookingModel,
+            'driveConfigured' => $driveConfigured,
+            'rawPhotoCount' => $rawPhotoCount,
         ]);
+    }
+
+    /**
+     * Buat / siapkan folder raw private bertingkat di Google Drive untuk booking ini.
+     */
+    public function createRawFolder(int $booking): RedirectResponse
+    {
+        $bookingModel = \App\Models\Booking::find($booking);
+        if (!$bookingModel) {
+            return back()->with('error', 'Booking tidak ditemukan');
+        }
+
+        $result = $this->bookingService->ensureBookingRawFolder($bookingModel);
+
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
     }
 
     /**

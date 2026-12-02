@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Contracts\DriveStorage;
+use App\Models\Booking;
 use App\Models\PhotoEditRequest;
 use App\Models\Setting;
+use Carbon\Carbon;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -178,7 +180,7 @@ class GoogleDriveStorage implements DriveStorage
     }
 
     /**
-     * Ambil ID folder private bersama untuk seluruh foto mentah (tanpa subfolder per booking).
+     * Ambil ID folder induk private untuk foto mentah studio.
      */
     public function getRawFolderId(): string
     {
@@ -186,7 +188,46 @@ class GoogleDriveStorage implements DriveStorage
     }
 
     /**
-     * Ambil daftar gambar dari folder bersama Google Drive, diurutkan terbaru terlebih dahulu.
+     * Buat atau ambil folder PRIVATE bertingkat untuk foto mentah client:
+     * Folder Raw Induk -> {Nama Room} -> {DD-MM-YYYY} -> {Nama Client} - {Kode Booking}.
+     *
+     * @return array{folder_id: string, folder_url: string}
+     */
+    public function ensureBookingRawFolder(Booking $booking): array
+    {
+        return Cache::lock("gdrive-raw-folder-{$booking->id_booking}", 15)->block(15, function () use ($booking) {
+            $fresh = Booking::with('details.room')->find($booking->id_booking) ?? $booking;
+            $existingId = trim((string) $fresh->raw_drive_folder_id);
+
+            if ($existingId !== '') {
+                return [
+                    'folder_id' => $existingId,
+                    'folder_url' => "https://drive.google.com/drive/folders/{$existingId}",
+                ];
+            }
+
+            $detail = $fresh->details->first();
+            $roomName = $this->sanitizeFolderSegment((string) ($detail?->room?->nama_room ?: 'Umum'));
+            $sessionDate = $detail?->tanggal_sesi ?? $fresh->tanggal_booking ?? now();
+            $dateFolderName = Carbon::parse($sessionDate)->format('d-m-Y');
+            $clientName = $this->sanitizeFolderSegment((string) $fresh->nama_pelanggan);
+            $clientFolderName = trim("{$clientName} - {$fresh->kode_booking}");
+
+            $rawRootId = $this->getRawFolderId();
+            $roomFolder = $this->findOrCreateDriveFolder($roomName, $rawRootId, false);
+            $dateFolder = $this->findOrCreateDriveFolder($dateFolderName, $roomFolder['folder_id'], false);
+            $clientFolder = $this->findOrCreateDriveFolder($clientFolderName, $dateFolder['folder_id'], false);
+
+            $fresh->update([
+                'raw_drive_folder_id' => $clientFolder['folder_id'],
+            ]);
+
+            return $clientFolder;
+        });
+    }
+
+    /**
+     * Ambil daftar gambar dari folder client di Google Drive, diurutkan natural A-Z / angka.
      *
      * @return list<array{id: string, name: string, mime_type: string, thumbnail_link: ?string, created_time: ?string}>
      */
@@ -212,7 +253,7 @@ class GoogleDriveStorage implements DriveStorage
                 $query = [
                     'q' => "'{$safeFolderId}' in parents and mimeType contains 'image/' and trashed = false",
                     'fields' => 'nextPageToken,files(id,name,mimeType,thumbnailLink,createdTime,modifiedTime)',
-                    'orderBy' => 'createdTime desc',
+                    'orderBy' => 'name',
                     'pageSize' => 200,
                     'supportsAllDrives' => 'true',
                     'includeItemsFromAllDrives' => 'true',
@@ -256,18 +297,7 @@ class GoogleDriveStorage implements DriveStorage
                 }
             }
 
-            usort($items, static function (array $a, array $b): int {
-                if (!empty($a['created_time']) && !empty($b['created_time'])) {
-                    $cmp = strcmp($b['created_time'], $a['created_time']);
-                    if ($cmp !== 0) {
-                        return $cmp;
-                    }
-                } elseif (!empty($a['created_time']) || !empty($b['created_time'])) {
-                    return !empty($a['created_time']) ? -1 : 1;
-                }
-
-                return strnatcasecmp($a['name'], $b['name']);
-            });
+            usort($items, static fn (array $a, array $b) => strnatcasecmp($a['name'], $b['name']));
 
             return $items;
         });
@@ -403,6 +433,57 @@ class GoogleDriveStorage implements DriveStorage
         }
 
         return null;
+    }
+
+    /**
+     * Cari subfolder bernama persis sama di dalam parent Drive; buat jika belum ada.
+     *
+     * @return array{folder_id: string, folder_url: string}
+     */
+    private function findOrCreateDriveFolder(string $name, string $parentId, bool $publicReadable): array
+    {
+        $cleanName = $this->sanitizeFolderSegment($name);
+        $safeParentId = preg_replace('/[^a-zA-Z0-9_-]/', '', $parentId) ?: '';
+        $lockKey = 'gdrive-dir-' . sha1($safeParentId . '|' . mb_strtolower($cleanName));
+
+        return Cache::lock($lockKey, 15)->block(15, function () use ($cleanName, $safeParentId, $publicReadable) {
+            $token = $this->getAccessToken();
+            $escapedName = str_replace(['\\', "'"], ['\\\\', "\\'"], $cleanName);
+            $parentTarget = $safeParentId !== '' ? $safeParentId : 'root';
+            $query = "'{$parentTarget}' in parents and name = '{$escapedName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+
+            $searchRes = Http::withToken($token)
+                ->timeout(20)
+                ->get(self::DRIVE_API_BASE . '/files', [
+                    'q' => $query,
+                    'fields' => 'files(id,name,webViewLink)',
+                    'pageSize' => 1,
+                    'supportsAllDrives' => 'true',
+                    'includeItemsFromAllDrives' => 'true',
+                ]);
+
+            $this->ensureSuccess($searchRes, 'Gagal memeriksa folder Google Drive');
+
+            $existing = $searchRes->json('files.0');
+            if (is_array($existing) && !empty($existing['id'])) {
+                $existingId = (string) $existing['id'];
+
+                return [
+                    'folder_id' => $existingId,
+                    'folder_url' => (string) ($existing['webViewLink'] ?: "https://drive.google.com/drive/folders/{$existingId}"),
+                ];
+            }
+
+            return $this->createDriveFolder($cleanName, $safeParentId, $publicReadable);
+        });
+    }
+
+    private function sanitizeFolderSegment(string $name): string
+    {
+        $cleaned = preg_replace('/[\r\n\t]+/', ' ', trim($name)) ?? '';
+        $cleaned = str_replace(['/', '\\'], '-', $cleaned);
+
+        return $cleaned !== '' ? $cleaned : 'Folder';
     }
 
     /**
