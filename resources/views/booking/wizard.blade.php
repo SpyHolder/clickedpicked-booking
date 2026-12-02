@@ -24,6 +24,23 @@
             {{-- 4-Step Animated Line Stepper --}}
             @include('booking.partials.stepper', ['currentStep' => 1])
 
+            @if (!empty($pendingUnpaidBooking))
+                <div class="mb-5 flex flex-wrap items-center justify-between gap-4 border border-amber-700/30 bg-amber-50 p-4 text-sm text-amber-950">
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold">
+                            <i class="fa-solid fa-clock-rotate-left mr-1.5 text-amber-700" aria-hidden="true"></i>
+                            Anda memiliki jadwal terkunci yang menunggu bukti pembayaran (<span class="font-mono font-bold">{{ $pendingUnpaidBooking->kode_booking }}</span>).
+                        </p>
+                        <p class="mt-0.5 text-xs text-amber-900">Lanjutkan unggah bukti pembayaran agar jadwal tidak tertunda.</p>
+                    </div>
+                    <a href="{{ route('booking.payment', $pendingUnpaidBooking->kode_booking) }}"
+                        class="t-btn t-btn-primary shrink-0 text-xs py-2 px-4">
+                        <span>Lanjutkan Pembayaran</span>
+                        <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
+                    </a>
+                </div>
+            @endif
+
             <div class="border border-[var(--line)] bg-[#faf7f1] p-7 sm:p-10">
                 <p class="t-label text-[#7b2631] font-medium">Langkah 1 dari 4 · Reservasi Photo Studio</p>
                 <h1 class="t-h2 mt-1">Formulir pemesanan sesi</h1>
@@ -142,6 +159,35 @@
     if (roomSelect?.value) {
         updateRoomPreview(roomSelect.value);
     }
+
+    const step1Form = document.querySelector('#step1-form');
+    const step1Submit = document.querySelector('#step1-submit');
+    let step1Submitting = false;
+
+    step1Form?.addEventListener('submit', function (e) {
+        if (step1Submitting) {
+            e.preventDefault();
+            return;
+        }
+        if (typeof step1Form.checkValidity === 'function' && !step1Form.checkValidity()) {
+            return;
+        }
+        step1Submitting = true;
+        if (step1Submit) {
+            step1Submit.disabled = true;
+            const span = step1Submit.querySelector('span');
+            if (span) span.textContent = 'Menyiapkan pemilihan jadwal...';
+        }
+    });
+
+    window.addEventListener('pageshow', function () {
+        step1Submitting = false;
+        if (step1Submit) {
+            step1Submit.disabled = false;
+            const span = step1Submit.querySelector('span');
+            if (span) span.textContent = 'Lanjutkan ke Pemilihan Jadwal';
+        }
+    });
 })();
 </script>
 @endpush

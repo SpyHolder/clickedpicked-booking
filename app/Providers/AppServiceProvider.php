@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Contracts\DriveStorage;
+use App\Contracts\WhatsappGateway;
 use App\Services\GoogleDriveStorage;
+use App\Services\WahaWhatsappService;
 use App\Utils\PhoneNormalizer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -18,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(DriveStorage::class, GoogleDriveStorage::class);
+        $this->app->bind(WhatsappGateway::class, WahaWhatsappService::class);
     }
 
     /**
@@ -26,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('booking', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip());
+            return Limit::perMinute(15)->by($request->ip());
         });
 
         RateLimiter::for('edit-foto', function (Request $request) {

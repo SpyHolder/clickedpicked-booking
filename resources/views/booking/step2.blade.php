@@ -53,8 +53,9 @@
                     </div>
                 </div>
 
-                <form method="POST" action="{{ route('booking.step2.process') }}" class="mt-7 space-y-6" id="step2-form">
+                <form method="POST" action="{{ route('booking.step2.process') }}" class="mt-7 space-y-6" id="step2-form" novalidate>
                     @csrf
+                    <input type="hidden" name="draft_token" value="{{ $draft['submission_token'] ?? '' }}">
 
                     <div class="grid gap-5 sm:grid-cols-2">
                         <div>
@@ -94,6 +95,8 @@
                             <p class="field-error" role="alert">{{ $message }}</p>
                         @enderror
                     </div>
+
+                    <div id="step2-client-error" class="hidden border border-red-700/30 bg-red-50 px-4 py-3 text-xs font-semibold text-red-900" role="alert"></div>
 
                     <button id="step2-submit" class="t-btn t-btn-primary w-full" type="submit">
                         <span>Pilih Slot Ini &amp; Kunci Jadwal</span>
@@ -175,6 +178,7 @@
 
                     button.onclick = () => {
                         selectedInput.value = time;
+                        hideClientError();
                         if (slotBadge) {
                             slotBadge.textContent = `Terpilih: ${rangeLabel} WIB`;
                             slotBadge.classList.remove('hidden');
@@ -192,8 +196,71 @@
         }
     }
 
+    const step2Form = document.querySelector('#step2-form');
+    const step2Submit = document.querySelector('#step2-submit');
+    const clientErrorEl = document.querySelector('#step2-client-error');
+    let isSubmitting = false;
+
+    function showClientError(msg) {
+        if (!clientErrorEl) return;
+        clientErrorEl.textContent = msg;
+        clientErrorEl.classList.remove('hidden');
+    }
+
+    function hideClientError() {
+        clientErrorEl?.classList.add('hidden');
+    }
+
+    step2Form?.addEventListener('submit', (e) => {
+        if (isSubmitting) {
+            e.preventDefault();
+            return;
+        }
+
+        hideClientError();
+
+        if (!dateInput?.value) {
+            e.preventDefault();
+            showClientError('Pilih tanggal sesi foto terlebih dahulu.');
+            dateInput?.focus();
+            return;
+        }
+
+        const count = parseInt(peopleInput?.value || '0', 10);
+        if (!count || count < 1 || count > maxCapacity) {
+            e.preventDefault();
+            showClientError(`Jumlah peserta harus antara 1 sampai ${maxCapacity} orang.`);
+            peopleInput?.focus();
+            return;
+        }
+
+        if (!selectedInput?.value) {
+            e.preventDefault();
+            showClientError('Pilih salah satu jam sesi yang tersedia sebelum melanjutkan.');
+            slotsContainer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
+        isSubmitting = true;
+        if (step2Submit) {
+            step2Submit.disabled = true;
+            const span = step2Submit.querySelector('span');
+            if (span) span.textContent = 'Mengunci jadwal & menyiapkan pembayaran...';
+        }
+    });
+
+    window.addEventListener('pageshow', () => {
+        isSubmitting = false;
+        if (step2Submit) {
+            step2Submit.disabled = false;
+            const span = step2Submit.querySelector('span');
+            if (span) span.textContent = 'Pilih Slot Ini & Kunci Jadwal';
+        }
+    });
+
     dateInput?.addEventListener('change', () => {
         selectedInput.value = '';
+        hideClientError();
         slotBadge?.classList.add('hidden');
         loadSlots();
     });

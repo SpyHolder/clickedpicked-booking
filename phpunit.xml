@@ -32,5 +32,9 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="WHATSAPP_PROVIDER" value="waha"/>
+        <env name="WHATSAPP_API_URL" value=""/>
+        <env name="WHATSAPP_API_KEY" value=""/>
+        <env name="WHATSAPP_WEBHOOK_SECRET" value=""/>
     </php>
 </phpunit>

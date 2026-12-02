@@ -45,4 +45,13 @@ return [
         'raw_folder_id' => env('GOOGLE_DRIVE_RAW_FOLDER_ID'),
     ],
 
+    'whatsapp' => [
+        'provider' => env('WHATSAPP_PROVIDER', 'waha'),
+        'api_url' => env('WHATSAPP_API_URL'),
+        'api_key' => env('WHATSAPP_API_KEY'),
+        'session' => env('WHATSAPP_SESSION', 'default'),
+        'webhook_secret' => env('WHATSAPP_WEBHOOK_SECRET'),
+        'timeout' => (int) env('WHATSAPP_TIMEOUT', 10),
+    ],
+
 ];

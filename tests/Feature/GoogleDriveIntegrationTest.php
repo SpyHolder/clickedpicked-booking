@@ -26,6 +26,7 @@ use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -857,6 +858,176 @@ class GoogleDriveIntegrationTest extends TestCase
         // Pemanggilan kedua mengambil dari cache tanpa gagal decode
         $second = $drive->fetchImageThumbnail('file-bin-001', 'folder-bin-99');
         $this->assertSame($binaryJpeg, $second['body']);
+    }
+
+    public function test_claim_edit_request_immediately_creates_google_drive_subfolder(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+            'services.google_drive.folder_id' => 'edited-parent-01',
+        ]);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.claim-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                'id' => 'drive-claim-folder-01',
+                'webViewLink' => 'https://drive.google.com/drive/folders/drive-claim-folder-01',
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files/drive-claim-folder-01/permissions?*' => Http::response([
+                'id' => 'anyoneWithLink',
+                'role' => 'reader',
+                'type' => 'anyone',
+            ], 200),
+        ]);
+
+        $editRequest = $this->createProcessingEditRequest('ED-CLM0001');
+        $editRequest->update([
+            'nama_pelanggan' => 'Rina Putri',
+            'handled_by' => null,
+            'status_edit' => EditStatus::MENUNGGU_VERIFIKASI->value,
+        ]);
+
+        $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.edit-foto.accept', $editRequest->id_request))
+            ->assertSessionHas('success');
+
+        $this->assertNull($editRequest->fresh()->drive_folder_id);
+
+        $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.edit-foto.claim', $editRequest->id_request))
+            ->assertSessionHas('success');
+
+        $editRequest->refresh();
+        $this->assertSame(EditStatus::DIPROSES, $editRequest->status_edit);
+        $this->assertSame('drive-claim-folder-01', $editRequest->drive_folder_id);
+        $this->assertSame('https://drive.google.com/drive/folders/drive-claim-folder-01', $editRequest->drive_folder_url);
+
+        Http::assertSent(function (HttpClientRequest $req) {
+            return $req->method() === 'POST'
+                && str_contains($req->url(), 'www.googleapis.com/drive/v3/files')
+                && ($req->data()['name'] ?? null) === 'ED-CLM0001 - Rina Putri'
+                && ($req->data()['parents'] ?? null) === ['edited-parent-01'];
+        });
+    }
+
+    public function test_claim_edit_request_still_succeeds_if_drive_folder_creation_fails_transiently(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+            'services.google_drive.folder_id' => 'edited-parent-01',
+        ]);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.claim-fail-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                'error' => ['message' => 'Temporary Drive outage'],
+            ], 500),
+        ]);
+
+        $editRequest = $this->createProcessingEditRequest('ED-CLMFAIL');
+        $editRequest->update([
+            'handled_by' => null,
+            'status_edit' => EditStatus::PENDING->value,
+        ]);
+
+        $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.edit-foto.claim', $editRequest->id_request))
+            ->assertSessionHas('success');
+
+        $editRequest->refresh();
+        $this->assertSame(EditStatus::DIPROSES, $editRequest->status_edit);
+        $this->assertNull($editRequest->drive_folder_id);
+    }
+
+    public function test_stalled_database_queue_uploads_automatically_during_admin_status_polling(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+            'services.google_drive.folder_id' => 'edited-parent-02',
+        ]);
+
+        Storage::fake('private');
+
+        $editRequest = $this->createProcessingEditRequest('ED-STALL01');
+        $photoFile = UploadedFile::fake()->image('stalled_edit.jpg', 600, 800);
+
+        $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.edit-foto.upload', $editRequest->id_request), [
+                'photos' => [$photoFile],
+                'kategori_hasil' => 'foto_frame',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(1, DB::table('jobs')->count());
+
+        $photo = EditedPhoto::where('id_request', $editRequest->id_request)->firstOrFail();
+        $tempPath = substr((string) $photo->drive_url, 5);
+        Storage::disk('private')->assertExists($tempPath);
+
+        // Sebelum grace period (4 detik), polling membiarkan antrean agar queue:work aktif diprioritaskan
+        $this->actingAs($this->admin, 'admin')
+            ->getJson(route('admin.edit-foto.status', $editRequest->id_request))
+            ->assertOk()
+            ->assertJson(['has_pending' => true]);
+
+        $this->assertSame(1, DB::table('jobs')->count());
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.stalled-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                'id' => 'drive-stalled-folder-99',
+                'webViewLink' => 'https://drive.google.com/drive/folders/drive-stalled-folder-99',
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files/drive-stalled-folder-99/permissions?*' => Http::response([
+                'id' => 'anyoneWithLink',
+                'role' => 'reader',
+                'type' => 'anyone',
+            ], 200),
+            'https://www.googleapis.com/upload/drive/v3/files?*' => Http::response([
+                'id' => 'drive-stalled-file-77',
+                'webViewLink' => 'https://drive.google.com/file/d/drive-stalled-file-77/view',
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files/drive-stalled-file-77?*' => Http::response('', 204),
+        ]);
+
+        // Setelah melewati grace period tanpa queue:work, polling status otomatis memproses unggahan ke Drive
+        Carbon::setTestNow(now()->addSeconds(6));
+        try {
+            $this->actingAs($this->admin, 'admin')
+                ->getJson(route('admin.edit-foto.status', $editRequest->id_request))
+                ->assertOk()
+                ->assertJson([
+                    'has_pending' => false,
+                    'drive_folder_url' => 'https://drive.google.com/drive/folders/drive-stalled-folder-99',
+                ])
+                ->assertJsonPath('photos.0.state', 'drive');
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        $this->assertSame(0, DB::table('jobs')->count());
+        Storage::disk('private')->assertMissing($tempPath);
+
+        $photo->refresh();
+        $this->assertSame('drive-stalled-file-77', $photo->drive_file_id);
+        $this->assertSame('https://drive.google.com/file/d/drive-stalled-file-77/view', $photo->drive_url);
     }
 
     private function createProcessingEditRequest(string $code = 'ED-DRV12345'): PhotoEditRequest
