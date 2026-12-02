@@ -3,17 +3,24 @@
 namespace Tests\Feature;
 
 use App\Contracts\DriveStorage;
+use App\Enums\BookingStatus;
 use App\Enums\CabangStudio;
 use App\Enums\EditStatus;
 use App\Enums\JenisRoom;
+use App\Enums\PaymentStatus;
 use App\Enums\RequestSource;
 use App\Enums\RoomStatus;
 use App\Jobs\UploadToDriveJob;
 use App\Models\Admin;
+use App\Models\Booking;
+use App\Models\BookingDetail;
 use App\Models\EditedPhoto;
+use App\Models\EditRequestItem;
+use App\Models\Payment;
 use App\Models\PhotoEditRequest;
 use App\Models\Room;
 use App\Models\Setting;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Http\UploadedFile;
@@ -23,6 +30,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -47,6 +55,7 @@ class GoogleDriveIntegrationTest extends TestCase
                 'client_email' => null,
                 'private_key' => null,
                 'folder_id' => null,
+                'raw_folder_id' => null,
             ],
         ]);
 
@@ -420,6 +429,232 @@ class GoogleDriveIntegrationTest extends TestCase
                 && ($req->data()['grant_type'] ?? null) === 'urn:ietf:params:oauth:grant-type:jwt-bearer'
                 && !empty($req->data()['assertion']);
         });
+    }
+
+    public function test_admin_can_save_separate_raw_folder_id_in_settings(): void
+    {
+        $this->actingAs($this->admin, 'admin')
+            ->patch(route('admin.settings.google-drive.raw-folder'), [
+                'google_drive_raw_folder_id' => 'https://drive.google.com/drive/folders/RAW_PARENT_99?usp=sharing',
+            ])
+            ->assertRedirect(route('admin.settings.edit'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('RAW_PARENT_99', Setting::getValue('google_drive_raw_folder_id'));
+    }
+
+    public function test_verifying_payment_automatically_creates_private_raw_folder_without_public_permissions(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+        ]);
+        Setting::setValue('google_drive_raw_folder_id', 'RAW_PARENT_99', 'text', 'Folder Raw');
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.raw-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                'id' => 'raw-sub-123',
+                'webViewLink' => 'https://drive.google.com/drive/folders/raw-sub-123',
+            ], 200),
+        ]);
+
+        $booking = Booking::create([
+            'kode_booking' => 'BK-RAW001',
+            'nama_pelanggan' => 'Tari Wulandari',
+            'no_hp_pelanggan' => '6281234001122',
+            'tanggal_booking' => now()->toDateString(),
+            'status_booking' => BookingStatus::PENDING->value,
+            'total_harga' => 60000,
+        ]);
+
+        $payment = Payment::create([
+            'id_booking' => $booking->id_booking,
+            'jenis_pembayaran' => 'booking',
+            'metode_pembayaran' => 'qris',
+            'jumlah_bayar' => 60000,
+            'tanggal_bayar' => now()->toDateString(),
+            'status_pembayaran' => PaymentStatus::PENDING->value,
+        ]);
+
+        $this->actingAs($this->admin, 'admin')
+            ->patch(route('admin.payment.verify', $payment->id_payment), ['action' => 'approve'])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $booking->refresh();
+        $this->assertSame(BookingStatus::CONFIRMED, $booking->status_booking);
+        $this->assertSame('raw-sub-123', $booking->raw_drive_folder_id);
+
+        Http::assertSent(function (HttpClientRequest $req) {
+            return $req->method() === 'POST'
+                && str_contains($req->url(), 'www.googleapis.com/drive/v3/files')
+                && ($req->data()['name'] ?? null) === 'BK-RAW001 - Tari Wulandari'
+                && ($req->data()['parents'] ?? null) === ['RAW_PARENT_99'];
+        });
+
+        // Pastikan TIDAK PERNAH membuka izin publik ('anyone') pada folder raw
+        Http::assertNotSent(fn (HttpClientRequest $req) => str_contains($req->url(), '/permissions'));
+    }
+
+    public function test_qr_gallery_shows_signed_raw_thumbnails_blocks_unsigned_or_foreign_files_and_supports_admin_download(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 2, 10, 12, 0));
+
+        try {
+            config([
+                'services.google_drive.client_id' => 'client-id-123',
+                'services.google_drive.client_secret' => 'client-secret-xyz',
+                'services.google_drive.refresh_token' => '1//refresh-xyz',
+            ]);
+
+            $room = Room::create([
+                'nama_room' => 'Room 2',
+                'cabang' => CabangStudio::BATU_LIMA->value,
+                'jenis_room' => JenisRoom::PHOTO_STUDIO->value,
+                'kapasitas' => 8,
+                'harga_per_orang' => 30000,
+                'durasi_menit' => 8,
+                'jeda_booking_menit' => 30,
+                'status' => RoomStatus::AKTIF->value,
+            ]);
+
+            $booking = Booking::create([
+                'kode_booking' => 'BK-GALLERY1',
+                'nama_pelanggan' => 'Nadia Karim',
+                'no_hp_pelanggan' => '6281288887777',
+                'tanggal_booking' => now()->toDateString(),
+                'status_booking' => BookingStatus::CONFIRMED->value,
+                'total_harga' => 60000,
+                'raw_drive_folder_id' => 'raw-folder-abc',
+            ]);
+
+            BookingDetail::create([
+                'id_booking' => $booking->id_booking,
+                'id_room' => $room->id_room,
+                'id_package' => null,
+                'tanggal_sesi' => now()->toDateString(),
+                'jam_mulai' => '10:00',
+                'jam_selesai' => '10:08',
+                'jam_blok_selesai' => '10:30',
+                'jumlah_orang' => 2,
+                'harga_satuan' => 30000,
+                'harga' => 60000,
+            ]);
+
+            Http::fake([
+                'https://oauth2.googleapis.com/token' => Http::response([
+                    'access_token' => 'ya29.gallery-token',
+                    'expires_in' => 3600,
+                ], 200),
+                'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                    'files' => [
+                        [
+                            'id' => 'file-raw-2',
+                            'name' => 'IMG_002.jpg',
+                            'mimeType' => 'image/jpeg',
+                            'thumbnailLink' => 'https://lh3.googleusercontent.com/thumb2=s220',
+                        ],
+                        [
+                            'id' => 'file-raw-1',
+                            'name' => 'IMG_001.jpg',
+                            'mimeType' => 'image/jpeg',
+                            'thumbnailLink' => 'https://lh3.googleusercontent.com/thumb1=s220',
+                        ],
+                    ],
+                ], 200),
+                'https://lh3.googleusercontent.com/thumb1=s480' => Http::response('fake-jpeg-thumb-bytes', 200, [
+                    'Content-Type' => 'image/jpeg',
+                ]),
+                'https://www.googleapis.com/drive/v3/files/file-raw-1?*' => Http::response('full-original-image-bytes', 200, [
+                    'Content-Type' => 'image/jpeg',
+                ]),
+            ]);
+
+            // 1. Halaman QR menampilkan galeri foto sesi aktif
+            $this->get(route('edit-foto.form', $room->id_room))
+                ->assertOk()
+                ->assertSee('Galeri Foto Sesi Anda')
+                ->assertSee('IMG_001.jpg')
+                ->assertSee('IMG_002.jpg')
+                ->assertSee('2 foto');
+
+            // 2. Endpoint proxy menolak URL tanpa tanda tangan (unsigned)
+            $this->get("/edit-foto/raw-thumb/{$booking->id_booking}/file-raw-1")
+                ->assertStatus(403);
+
+            // 3. Endpoint proxy menolak file yang tidak berada di dalam folder raw booking (walau signed)
+            $foreignSignedUrl = URL::temporarySignedRoute('edit-foto.raw-thumb', now()->addMinutes(30), [
+                'booking' => $booking->id_booking,
+                'fileId' => 'file-foreign-999',
+            ]);
+            $this->get($foreignSignedUrl)->assertStatus(404);
+
+            // 4. Signed URL valid berhasil men-stream thumbnail
+            $validSignedUrl = URL::temporarySignedRoute('edit-foto.raw-thumb', now()->addMinutes(30), [
+                'booking' => $booking->id_booking,
+                'fileId' => 'file-raw-1',
+            ]);
+            $thumbRes = $this->get($validSignedUrl);
+            $thumbRes->assertOk();
+            $this->assertSame('fake-jpeg-thumb-bytes', $thumbRes->getContent());
+
+            // 5. Endpoint muat ulang JSON mengembalikan foto terurut natural
+            $this->getJson(route('edit-foto.raw-photos', $room->id_room))
+                ->assertOk()
+                ->assertJson([
+                    'success' => true,
+                    'has_session' => true,
+                    'has_raw_folder' => true,
+                ])
+                ->assertJsonPath('photos.0.name', 'IMG_001.jpg')
+                ->assertJsonPath('photos.1.name', 'IMG_002.jpg');
+
+            // 6. Pelanggan mengirim request dengan foto pilihan dari galeri -> menyimpan drive_file_id dan mereset QR berikutnya
+            $this->post(route('edit-foto.store', $room->id_room), [
+                'nama_pelanggan' => 'Nadia Karim',
+                'nomor_wa' => '081288887777',
+                'nomor_wa_confirmation' => '081288887777',
+                'jenis_layanan' => 'foto_frame',
+                'items' => [
+                    [
+                        'nama_file' => 'IMG_001.jpg',
+                        'drive_file_id' => 'file-raw-1',
+                        'instruksi_edit' => 'Natural',
+                    ],
+                ],
+                'persetujuan_data' => '1',
+                'website' => '',
+            ])->assertRedirect();
+
+            $editRequest = PhotoEditRequest::where('id_booking', $booking->id_booking)->firstOrFail();
+            $item = EditRequestItem::where('id_request', $editRequest->id_request)->firstOrFail();
+            $this->assertSame('file-raw-1', $item->drive_file_id);
+
+            // Scan QR berikutnya tidak lagi menampilkan galeri atau data Nadia
+            $this->get(route('edit-foto.form', $room->id_room))
+                ->assertOk()
+                ->assertDontSee('Galeri Foto Sesi Anda')
+                ->assertDontSee('IMG_001.jpg');
+
+            // Admin Editor dapat melihat tombol unduh asli & mengunduh foto mentah
+            $this->actingAs($this->admin, 'admin')
+                ->get(route('admin.edit-foto.show', $editRequest->id_request))
+                ->assertOk()
+                ->assertSee('Unduh Asli')
+                ->assertSee('IMG_001.jpg');
+
+            $downloadRes = $this->actingAs($this->admin, 'admin')
+                ->get(route('admin.edit-foto.item.download', [$editRequest->id_request, $item->id_item]));
+            $downloadRes->assertOk();
+            $this->assertSame('full-original-image-bytes', $downloadRes->getContent());
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     private function createProcessingEditRequest(string $code = 'ED-DRV12345'): PhotoEditRequest
