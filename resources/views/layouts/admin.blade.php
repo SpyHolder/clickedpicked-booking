@@ -88,6 +88,10 @@
                 href="{{ route('admin.studio.index') }}">
                 <i class="fa-solid fa-store mr-1" aria-hidden="true"></i> Studio &amp; Paket
             </a>
+            <a class="whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition {{ request()->routeIs('admin.settings.*') ? 'bg-[#7b2631] text-white' : 'text-[#6b635b] hover:bg-white' }}"
+                href="{{ route('admin.settings.edit') }}">
+                <i class="fa-solid fa-sliders mr-1" aria-hidden="true"></i> Pengaturan
+            </a>
         </nav>
     </header>
 
@@ -138,6 +142,13 @@
                     <span class="flex items-center gap-2.5">
                         <i class="fa-solid fa-store text-xs {{ request()->routeIs('admin.studio.*') ? 'text-white' : 'text-[#7b2631]' }}" aria-hidden="true"></i>
                         <span>Studio &amp; Paket</span>
+                    </span>
+                </a>
+                <a class="admin-link flex items-center justify-between w-full px-3 py-2.5 rounded-xl text-xs font-bold transition {{ request()->routeIs('admin.settings.*') ? 'admin-link-active bg-[#7b2631] text-white' : 'text-[#2b2723] hover:bg-[#f4ede3]' }}"
+                    href="{{ route('admin.settings.edit') }}">
+                    <span class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-sliders text-xs {{ request()->routeIs('admin.settings.*') ? 'text-white' : 'text-[#7b2631]' }}" aria-hidden="true"></i>
+                        <span>Pengaturan</span>
                     </span>
                 </a>
             </div>

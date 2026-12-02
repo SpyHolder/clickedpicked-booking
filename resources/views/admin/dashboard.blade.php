@@ -179,7 +179,11 @@
             </a>
             <a class="rounded-md border border-[#d6d3c9] bg-[#f8f7f2] px-3.5 py-2 text-xs font-bold text-[#172033] transition hover:bg-[#f3f0e8]"
                 href="{{ route('admin.studio.index') }}">
-                Kelola Studio & Unduh QR
+                Kelola Studio &amp; Unduh QR
+            </a>
+            <a class="rounded-md border border-[#d6d3c9] bg-[#f8f7f2] px-3.5 py-2 text-xs font-bold text-[#172033] transition hover:bg-[#f3f0e8]"
+                href="{{ route('admin.settings.edit') }}">
+                Pengaturan QRIS &amp; Template WA
             </a>
         </div>
     </div>

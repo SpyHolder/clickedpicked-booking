@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminFrameController;
+use App\Http\Controllers\AdminSettingController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\BookingController;
@@ -77,6 +78,10 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
 
     // QR studio (PRD 8.2)
     Route::get('/studio/{room}/qr', [RoomController::class, 'showQr'])->name('studio.qr');
+
+    // Pengaturan studio (QRIS & template WhatsApp)
+    Route::get('/pengaturan', [AdminSettingController::class, 'edit'])->name('settings.edit');
+    Route::put('/pengaturan', [AdminSettingController::class, 'update'])->name('settings.update');
 
     // Katalog Frame (untuk Photo Studio Room 2 & Room 3 Batu Lima)
     Route::get('/frames', [AdminFrameController::class, 'index'])->name('frames.index');

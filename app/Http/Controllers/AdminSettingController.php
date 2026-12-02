@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\SettingRequest;
+use App\Models\Setting;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+
+class AdminSettingController extends Controller
+{
+    /**
+     * Daftar template WhatsApp beserta nilai bawaan dan placeholder yang didukung.
+     */
+    private const WA_TEMPLATE_DEFINITIONS = [
+        'wa_template_booking_pending' => [
+            'label' => 'Booking Menunggu Verifikasi Pembayaran',
+            'default' => 'Halo {nama}, booking Anda ({kode_booking}) sebesar Rp {total_harga} sedang menunggu verifikasi pembayaran.',
+            'deskripsi' => 'Template WA saat bukti bayar diupload',
+            'placeholders' => ['{nama}', '{kode_booking}', '{total_harga}'],
+        ],
+        'wa_template_booking_confirmed' => [
+            'label' => 'Booking Dikonfirmasi',
+            'default' => 'Halo {nama}, pembayaran booking Anda ({kode_booking}) telah dikonfirmasi. Selamat menikmati sesi foto!',
+            'deskripsi' => 'Template WA saat booking dikonfirmasi',
+            'placeholders' => ['{nama}', '{kode_booking}'],
+        ],
+        'wa_template_booking_rejected' => [
+            'label' => 'Bukti Pembayaran Ditolak',
+            'default' => 'Halo {nama}, bukti pembayaran booking Anda ({kode_booking}) ditolak. Silakan upload ulang bukti pembayaran.',
+            'deskripsi' => 'Template WA saat bukti bayar ditolak',
+            'placeholders' => ['{nama}', '{kode_booking}'],
+        ],
+        'wa_template_edit_delivery' => [
+            'label' => 'Pengiriman Hasil Edit Foto & Frame',
+            'default' => 'Halo {nama}, hasil edit foto & frame Anda ({kode_request}) sudah selesai. Silakan cek & unduh di: {link_drive}',
+            'deskripsi' => 'Template WA saat pengiriman hasil edit foto',
+            'placeholders' => ['{nama}', '{kode_request}', '{link_drive}'],
+        ],
+    ];
+
+    /**
+     * Tampilkan halaman pengaturan QRIS dan template pesan WhatsApp.
+     */
+    public function edit(): View
+    {
+        $templates = [];
+        foreach (self::WA_TEMPLATE_DEFINITIONS as $key => $meta) {
+            $templates[$key] = [
+                'label' => $meta['label'],
+                'value' => (string) Setting::getValue($key, $meta['default']),
+                'placeholders' => $meta['placeholders'],
+            ];
+        }
+
+        return view('admin.settings.edit', [
+            'qrisImage' => (string) Setting::getValue('qris_image', ''),
+            'templates' => $templates,
+        ]);
+    }
+
+    /**
+     * Simpan perubahan gambar QRIS studio dan template pesan WhatsApp.
+     */
+    public function update(SettingRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+        $currentQris = (string) Setting::getValue('qris_image', '');
+
+        if ($request->hasFile('qris_image')) {
+            $this->deleteLocalQrisFile($currentQris);
+            $newPath = $request->file('qris_image')->store('settings', 'public');
+            Setting::setValue('qris_image', $newPath, 'image', 'Path gambar QRIS untuk pembayaran');
+        } elseif ($request->boolean('remove_qris') && $currentQris !== '') {
+            $this->deleteLocalQrisFile($currentQris);
+            Setting::setValue('qris_image', '', 'image', 'Path gambar QRIS untuk pembayaran');
+        }
+
+        foreach (self::WA_TEMPLATE_DEFINITIONS as $key => $meta) {
+            Setting::setValue($key, trim($validated[$key]), 'text', $meta['deskripsi']);
+        }
+
+        return redirect()
+            ->route('admin.settings.edit')
+            ->with('success', 'Pengaturan QRIS dan template WhatsApp berhasil diperbarui.');
+    }
+
+    /**
+     * Hapus berkas QRIS lokal lama pada disk public bila ada.
+     */
+    private function deleteLocalQrisFile(string $path): void
+    {
+        if ($path !== '' && !str_starts_with($path, 'http')) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+}
