@@ -4,12 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SettingRequest;
 use App\Models\Setting;
+use App\Services\GoogleDriveStorage;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AdminSettingController extends Controller
 {
+    public function __construct(
+        private readonly GoogleDriveStorage $driveStorage,
+    ) {}
     /**
      * Daftar template WhatsApp beserta nilai bawaan dan placeholder yang didukung.
      */
@@ -57,7 +63,88 @@ class AdminSettingController extends Controller
         return view('admin.settings.edit', [
             'qrisImage' => (string) Setting::getValue('qris_image', ''),
             'templates' => $templates,
+            'driveStatus' => $this->driveStorage->getConnectionStatus(),
+            'driveFolderId' => (string) config('services.google_drive.folder_id', ''),
+            'driveRedirectUri' => route('admin.settings.google-drive.callback'),
         ]);
+    }
+
+    /**
+     * Arahkan admin ke layar otorisasi OAuth 2.0 Google Drive.
+     */
+    public function connectGoogleDrive(Request $request): RedirectResponse
+    {
+        $status = $this->driveStorage->getConnectionStatus();
+        if (!$status['has_client_config']) {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', 'GOOGLE_DRIVE_CLIENT_ID dan GOOGLE_DRIVE_CLIENT_SECRET belum diisi di file .env.');
+        }
+
+        $state = Str::random(40);
+        $request->session()->put('google_drive_oauth_state', $state);
+
+        $authUrl = $this->driveStorage->buildAuthorizationUrl(
+            route('admin.settings.google-drive.callback'),
+            $state
+        );
+
+        return redirect()->away($authUrl);
+    }
+
+    /**
+     * Tangani callback OAuth 2.0 dari Google, lalu simpan Refresh Token terenkripsi.
+     */
+    public function googleDriveCallback(Request $request): RedirectResponse
+    {
+        if ($request->filled('error')) {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', 'Otorisasi Google Drive dibatalkan atau ditolak (' . $request->string('error') . ').');
+        }
+
+        $expectedState = (string) $request->session()->pull('google_drive_oauth_state', '');
+        $incomingState = (string) $request->query('state', '');
+        if ($expectedState === '' || $incomingState === '' || !hash_equals($expectedState, $incomingState)) {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', 'Sesi otorisasi Google Drive tidak valid atau kedaluwarsa. Silakan ulangi kembali.');
+        }
+
+        $code = (string) $request->query('code', '');
+        if ($code === '') {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', 'Kode otorisasi Google Drive tidak ditemukan pada respons.');
+        }
+
+        try {
+            $result = $this->driveStorage->exchangeCodeAndStoreToken(
+                $code,
+                route('admin.settings.google-drive.callback')
+            );
+            $emailSuffix = !empty($result['email']) ? ' (' . $result['email'] . ')' : '';
+
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('success', 'Google Drive berhasil dihubungkan' . $emailSuffix . '.');
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', 'Gagal menghubungkan Google Drive: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Putuskan koneksi OAuth Google Drive yang tersimpan pada pengaturan.
+     */
+    public function disconnectGoogleDrive(): RedirectResponse
+    {
+        $this->driveStorage->disconnectOAuth();
+
+        return redirect()
+            ->route('admin.settings.edit')
+            ->with('success', 'Koneksi OAuth Google Drive telah diputuskan.');
     }
 
     /**

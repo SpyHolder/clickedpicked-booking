@@ -115,6 +115,114 @@
             </div>
         </div>
     </form>
+
+    {{-- Integrasi Google Drive (form OAuth & putuskan koneksi berada di luar form pengaturan utama) --}}
+    <div id="google-drive-integration" class="rounded-lg border border-slate-200 bg-white p-5 space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-widest text-[#7b2631]">Penyimpanan Cloud · Otomatis</p>
+                <h2 class="mt-0.5 text-base font-black text-[#172033]">
+                    <i class="fa-brands fa-google-drive mr-1.5 text-[#7b2631]" aria-hidden="true"></i> Integrasi Google Drive (Hasil Edit Foto)
+                </h2>
+                <p class="mt-1 text-xs text-slate-500">
+                    Saat terhubung, setiap foto hasil edit yang diunggah admin otomatis dimasukkan ke subfolder pelanggan di Google Drive dan link dibagikan ke WhatsApp.
+                </p>
+            </div>
+
+            @if ($driveStatus['configured'] && $driveStatus['mode'] === 'oauth')
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                    <span>Terhubung (OAuth 2.0){{ $driveStatus['email'] ? ' · ' . $driveStatus['email'] : '' }}</span>
+                </span>
+            @elseif ($driveStatus['configured'] && $driveStatus['mode'] === 'service_account')
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700">
+                    <i class="fa-solid fa-server" aria-hidden="true"></i>
+                    <span>Terhubung (Service Account){{ $driveStatus['email'] ? ' · ' . $driveStatus['email'] : '' }}</span>
+                </span>
+            @else
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    <span>Belum Terhubung · Mode Penyimpanan Lokal</span>
+                </span>
+            @endif
+        </div>
+
+        <div class="grid gap-4 md:grid-cols-2">
+            <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Folder Induk Google Drive</p>
+                @if ($driveFolderId !== '')
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <code class="rounded bg-white px-2 py-1 text-xs font-mono text-[#172033] border border-slate-200 break-all">{{ $driveFolderId }}</code>
+                        <a href="https://drive.google.com/drive/folders/{{ $driveFolderId }}" target="_blank" rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1 text-xs font-bold text-[#7b2631] hover:underline">
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[11px]" aria-hidden="true"></i>
+                            <span>Buka Folder</span>
+                        </a>
+                    </div>
+                    <p class="text-[11px] text-slate-500">Subfolder otomatis dibuat dengan format <code>KODE - Nama Pelanggan</code> di dalam folder ini.</p>
+                @else
+                    <p class="text-xs font-semibold text-slate-700">Belum disetel (subfolder akan dibuat di Root My Drive).</p>
+                    <p class="text-[11px] text-slate-500">Isi <code>GOOGLE_DRIVE_FOLDER_ID</code> di file <code>.env</code> jika ingin menaruh semua subfolder ke folder khusus studio.</p>
+                @endif
+            </div>
+
+            <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Authorized Redirect URI (Google Cloud Console)</p>
+                <div class="flex items-center gap-2">
+                    <code id="drive-redirect-uri-text" class="flex-1 rounded bg-white px-2 py-1 text-xs font-mono text-[#172033] border border-slate-200 break-all">{{ $driveRedirectUri }}</code>
+                    <button type="button" id="copy-drive-redirect-btn"
+                        class="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#172033] transition hover:bg-slate-50 cursor-pointer"
+                        title="Salin Redirect URI">
+                        <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                        <span id="copy-drive-redirect-label" class="ml-1">Salin</span>
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-500">Pastikan URI di atas terdaftar persis pada Authorized redirect URIs di OAuth 2.0 Client Google Cloud Console Anda.</p>
+            </div>
+        </div>
+
+        @if (!$driveStatus['has_client_config'])
+            <div class="rounded-md border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+                <p class="font-bold"><i class="fa-solid fa-circle-info mr-1.5" aria-hidden="true"></i> Kredensial OAuth Client Belum Diisi</p>
+                <p class="mt-1 leading-relaxed text-amber-800">
+                    Isi <code>GOOGLE_DRIVE_CLIENT_ID</code> dan <code>GOOGLE_DRIVE_CLIENT_SECRET</code> pada file <code>.env</code> server, lalu muat ulang halaman ini untuk mengaktifkan tombol <strong>Hubungkan Google Drive</strong>.
+                </p>
+            </div>
+        @endif
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <p class="text-xs text-slate-500">
+                @if ($driveStatus['configured'])
+                    Queue worker (<code>php artisan queue:work</code>) harus berjalan di server produksi agar antrean unggahan background langsung diproses.
+                @else
+                    Selama Google Drive belum terhubung, foto hasil edit tetap tersimpan aman di penyimpanan lokal server.
+                @endif
+            </p>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                @if ($driveStatus['has_client_config'])
+                    <a href="{{ route('admin.settings.google-drive.connect') }}"
+                        class="inline-flex items-center gap-2 rounded-md {{ $driveStatus['configured'] && $driveStatus['mode'] === 'oauth' ? 'border border-slate-300 bg-white text-[#172033] hover:bg-slate-50' : 'bg-[#7b2631] text-white hover:bg-[#9c2e3c]' }} px-4 py-2 text-xs font-bold transition">
+                        <i class="fa-brands fa-google-drive" aria-hidden="true"></i>
+                        <span>{{ $driveStatus['configured'] && $driveStatus['mode'] === 'oauth' ? 'Hubungkan Ulang Akun Google' : 'Hubungkan Google Drive' }}</span>
+                    </a>
+                @endif
+
+                @if ($driveStatus['configured'] && $driveStatus['mode'] === 'oauth')
+                    <form method="POST" action="{{ route('admin.settings.google-drive.disconnect') }}"
+                        onsubmit="return confirm('Putuskan koneksi Google Drive dari panel admin ini?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit"
+                            class="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 cursor-pointer">
+                            <i class="fa-solid fa-link-slash" aria-hidden="true"></i>
+                            <span>Putuskan Koneksi</span>
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
 
@@ -137,6 +245,18 @@ document.getElementById('qris_image')?.addEventListener('change', function () {
         }
     };
     reader.readAsDataURL(file);
+});
+
+document.getElementById('copy-drive-redirect-btn')?.addEventListener('click', function () {
+    const uriText = document.getElementById('drive-redirect-uri-text')?.textContent?.trim();
+    const label = document.getElementById('copy-drive-redirect-label');
+    if (!uriText || !navigator.clipboard) return;
+
+    navigator.clipboard.writeText(uriText).then(() => {
+        if (!label) return;
+        label.textContent = 'Tersalin';
+        setTimeout(() => { label.textContent = 'Salin'; }, 1800);
+    });
 });
 </script>
 @endpush

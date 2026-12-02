@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Contracts\DriveStorage;
+use App\Services\GoogleDriveStorage;
 use App\Utils\PhoneNormalizer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -15,7 +17,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(DriveStorage::class, GoogleDriveStorage::class);
     }
 
     /**

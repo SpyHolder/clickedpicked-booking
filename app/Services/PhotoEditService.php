@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Contracts\DriveStorage;
 use App\Enums\BookingStatus;
 use App\Enums\DeliveryStatus;
 use App\Enums\EditStatus;
 use App\Enums\RequestSource;
+use App\Jobs\UploadToDriveJob;
 use App\Models\Booking;
 use App\Models\BookingDetail;
 use App\Models\EditedPhoto;
@@ -20,10 +22,20 @@ use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class PhotoEditService
 {
+    public function __construct(
+        private ?DriveStorage $driveStorage = null,
+    ) {}
+
+    private function drive(): DriveStorage
+    {
+        return $this->driveStorage ??= app(DriveStorage::class);
+    }
     /**
      * Generate kode request: ED-XXXXXXXX (8 karakter dari base-32).
      * PRD 4.3.
@@ -265,35 +277,61 @@ class PhotoEditService
         }
 
         $savedCount = 0;
-        $folder = 'edited-photos/' . $editRequest->kode_request;
+        $useDrive = $this->drive()->isConfigured();
+        $jobsToDispatch = [];
+        $folder = ($useDrive ? 'temp-edited/' : 'edited-photos/') . $editRequest->kode_request;
 
-        DB::transaction(function () use ($editRequest, $files, $kategoriHasil, $idItem, $folder, &$savedCount) {
+        DB::transaction(function () use ($editRequest, $files, $kategoriHasil, $idItem, $folder, $useDrive, &$savedCount, &$jobsToDispatch) {
             foreach ($files as $file) {
                 if (!$file instanceof UploadedFile || !$file->isValid()) {
                     continue;
                 }
 
                 $originalName = $file->getClientOriginalName();
-                $safeName = time() . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
-                $storedPath = $file->storeAs($folder, $safeName, 'public');
-                $publicUrl = asset('storage/' . $storedPath);
+                $safeName = time() . '_' . Str::lower(Str::random(4)) . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
 
-                EditedPhoto::create([
-                    'id_request' => $editRequest->id_request,
-                    'id_item' => $idItem ?: null,
-                    'kategori_hasil' => in_array($kategoriHasil, ['foto_frame', 'custom_frame'], true) ? $kategoriHasil : 'foto_frame',
-                    'nama_file' => $originalName,
-                    'drive_file_id' => 'local:' . $storedPath,
-                    'drive_url' => $publicUrl,
-                    'mime_type' => $file->getClientMimeType(),
-                    'ukuran_file' => $file->getSize(),
-                    'uploaded_at' => now(),
-                ]);
+                if ($useDrive) {
+                    $storedPath = $file->storeAs($folder, $safeName, 'private');
+                    if (!$storedPath) {
+                        continue;
+                    }
+
+                    $photo = EditedPhoto::create([
+                        'id_request' => $editRequest->id_request,
+                        'id_item' => $idItem ?: null,
+                        'kategori_hasil' => in_array($kategoriHasil, ['foto_frame', 'custom_frame'], true) ? $kategoriHasil : 'foto_frame',
+                        'nama_file' => $originalName,
+                        'drive_file_id' => null,
+                        'drive_url' => 'temp:' . $storedPath,
+                        'mime_type' => $file->getClientMimeType(),
+                        'ukuran_file' => $file->getSize(),
+                        'uploaded_at' => null,
+                    ]);
+
+                    $jobsToDispatch[] = [$photo->id_photo, $storedPath];
+                } else {
+                    $storedPath = $file->storeAs($folder, $safeName, 'public');
+                    if (!$storedPath) {
+                        continue;
+                    }
+
+                    EditedPhoto::create([
+                        'id_request' => $editRequest->id_request,
+                        'id_item' => $idItem ?: null,
+                        'kategori_hasil' => in_array($kategoriHasil, ['foto_frame', 'custom_frame'], true) ? $kategoriHasil : 'foto_frame',
+                        'nama_file' => $originalName,
+                        'drive_file_id' => 'local:' . $storedPath,
+                        'drive_url' => asset('storage/' . $storedPath),
+                        'mime_type' => $file->getClientMimeType(),
+                        'ukuran_file' => $file->getSize(),
+                        'uploaded_at' => now(),
+                    ]);
+                }
 
                 $savedCount++;
             }
 
-            if ($savedCount > 0 && empty($editRequest->drive_folder_url)) {
+            if (!$useDrive && $savedCount > 0 && empty($editRequest->drive_folder_url)) {
                 $editRequest->update([
                     'drive_folder_id' => 'local-folder:' . $editRequest->kode_request,
                     'drive_folder_url' => route('edit-foto.status', $editRequest->kode_request),
@@ -308,9 +346,71 @@ class PhotoEditService
             ];
         }
 
+        foreach ($jobsToDispatch as [$photoId, $localPath]) {
+            UploadToDriveJob::dispatch($photoId, $localPath);
+        }
+
         return [
             'success' => true,
-            'message' => "{$savedCount} file hasil edit berhasil diunggah.",
+            'message' => $useDrive
+                ? "{$savedCount} file diterima dan sedang diunggah ke Google Drive."
+                : "{$savedCount} file hasil edit berhasil diunggah.",
+        ];
+    }
+
+    /**
+     * Ulangi unggahan foto ke Google Drive yang gagal atau tertunda.
+     */
+    public function retryPhotoUpload(PhotoEditRequest $editRequest, int $photoId): array
+    {
+        $photo = EditedPhoto::where('id_request', $editRequest->id_request)
+            ->where('id_photo', $photoId)
+            ->first();
+
+        if (!$photo) {
+            return [
+                'success' => false,
+                'message' => 'File foto tidak ditemukan.',
+            ];
+        }
+
+        if (!$this->drive()->isConfigured()) {
+            return [
+                'success' => false,
+                'message' => 'Google Drive belum terhubung. Hubungkan terlebih dahulu di menu Pengaturan.',
+            ];
+        }
+
+        if (!empty($photo->drive_file_id) && !str_starts_with($photo->drive_file_id, 'local:')) {
+            return [
+                'success' => true,
+                'message' => 'File ini sudah tersimpan di Google Drive.',
+            ];
+        }
+
+        $url = (string) ($photo->drive_url ?? '');
+        $localPath = match (true) {
+            str_starts_with($url, 'failed:') => substr($url, 7),
+            str_starts_with($url, 'temp:') => substr($url, 5),
+            default => null,
+        };
+
+        if (!$localPath || !Storage::disk('private')->exists($localPath)) {
+            return [
+                'success' => false,
+                'message' => 'File sementara di server sudah tidak tersedia. Hapus entri ini lalu unggah ulang foto.',
+            ];
+        }
+
+        $photo->update([
+            'drive_url' => 'temp:' . $localPath,
+        ]);
+
+        UploadToDriveJob::dispatch($photo->id_photo, $localPath);
+
+        return [
+            'success' => true,
+            'message' => "Mengulang unggahan {$photo->nama_file} ke Google Drive.",
         ];
     }
 
@@ -333,6 +433,22 @@ class PhotoEditService
         if ($photo->drive_file_id && str_starts_with($photo->drive_file_id, 'local:')) {
             $localPath = substr($photo->drive_file_id, 6);
             Storage::disk('public')->delete($localPath);
+        } elseif (!empty($photo->drive_file_id) && $this->drive()->isConfigured()) {
+            try {
+                $this->drive()->deleteFile($photo->drive_file_id);
+            } catch (\Throwable $e) {
+                Log::warning('Gagal menghapus file dari Google Drive saat penghapusan entri.', [
+                    'id_photo' => $photo->id_photo,
+                    'drive_file_id' => $photo->drive_file_id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        } elseif (is_string($photo->drive_url)) {
+            if (str_starts_with($photo->drive_url, 'temp:')) {
+                Storage::disk('private')->delete(substr($photo->drive_url, 5));
+            } elseif (str_starts_with($photo->drive_url, 'failed:')) {
+                Storage::disk('private')->delete(substr($photo->drive_url, 7));
+            }
         }
 
         $photo->delete();

@@ -80,9 +80,12 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::get('/studio/{room}/qr', [RoomController::class, 'showQr'])->name('studio.qr');
     Route::get('/studio/{room}/qr/download', [RoomController::class, 'downloadQr'])->name('studio.qr.download');
 
-    // Pengaturan studio (QRIS & template WhatsApp)
+    // Pengaturan studio (QRIS, template WhatsApp & koneksi Google Drive)
     Route::get('/pengaturan', [AdminSettingController::class, 'edit'])->name('settings.edit');
     Route::put('/pengaturan', [AdminSettingController::class, 'update'])->name('settings.update');
+    Route::get('/pengaturan/google-drive/connect', [AdminSettingController::class, 'connectGoogleDrive'])->name('settings.google-drive.connect');
+    Route::get('/pengaturan/google-drive/callback', [AdminSettingController::class, 'googleDriveCallback'])->name('settings.google-drive.callback');
+    Route::delete('/pengaturan/google-drive', [AdminSettingController::class, 'disconnectGoogleDrive'])->name('settings.google-drive.disconnect');
 
     // Katalog Frame (untuk Photo Studio Room 2 & Room 3 Batu Lima)
     Route::get('/frames', [AdminFrameController::class, 'index'])->name('frames.index');
@@ -111,7 +114,9 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::post('/edit-foto/{editRequest}/reject', [PhotoEditController::class, 'reject'])->whereNumber('editRequest')->name('edit-foto.reject');
     Route::post('/edit-foto/{editRequest}/claim', [PhotoEditController::class, 'claim'])->whereNumber('editRequest')->name('edit-foto.claim');
     Route::post('/edit-foto/{editRequest}/upload', [PhotoEditController::class, 'uploadPhotos'])->whereNumber('editRequest')->name('edit-foto.upload');
+    Route::post('/edit-foto/{editRequest}/photos/{photo}/retry', [PhotoEditController::class, 'retryUpload'])->whereNumber(['editRequest', 'photo'])->name('edit-foto.photo.retry');
     Route::delete('/edit-foto/{editRequest}/photos/{photo}', [PhotoEditController::class, 'deletePhoto'])->whereNumber(['editRequest', 'photo'])->name('edit-foto.photo.destroy');
+    Route::get('/edit-foto/{editRequest}/status', [PhotoEditController::class, 'adminStatus'])->whereNumber('editRequest')->name('edit-foto.status');
     Route::post('/edit-foto/{editRequest}/drive-link', [PhotoEditController::class, 'updateDriveLink'])->whereNumber('editRequest')->name('edit-foto.drive-link');
     Route::post('/edit-foto/{editRequest}/complete', [PhotoEditController::class, 'complete'])->whereNumber('editRequest')->name('edit-foto.complete');
     Route::post('/edit-foto/{editRequest}/send-wa', [PhotoEditController::class, 'sendWhatsApp'])->whereNumber('editRequest')->name('edit-foto.send-wa');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\DriveStorage;
 use App\Enums\RoomStatus;
 use App\Http\Requests\AdminEditFotoRequest;
 use App\Http\Requests\PublicEditFotoRequest;
@@ -216,6 +217,7 @@ class PhotoEditController extends Controller
             'editRequest' => $model,
             'returningCustomer' => $returningCustomer,
             'defaultWaMessage' => $defaultWaMessage,
+            'driveConfigured' => app(DriveStorage::class)->isConfigured(),
         ]);
     }
 
@@ -327,6 +329,60 @@ class PhotoEditController extends Controller
         );
 
         return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * Ulangi unggahan foto ke Google Drive yang gagal atau tertunda.
+     */
+    public function retryUpload(int $editRequest, int $photo): RedirectResponse
+    {
+        $model = PhotoEditRequest::find($editRequest);
+        if (!$model) {
+            return back()->with('error', 'Request tidak ditemukan.');
+        }
+
+        $result = $this->photoEditService->retryPhotoUpload($model, $photo);
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * Kembalikan status unggahan foto edit dalam JSON untuk live polling panel admin.
+     */
+    public function adminStatus(int $editRequest): JsonResponse
+    {
+        $model = PhotoEditRequest::with('editedPhotos')->find($editRequest);
+        if (!$model) {
+            return response()->json(['error' => 'Request tidak ditemukan.'], 404);
+        }
+
+        $photos = $model->editedPhotos->map(function ($photo) {
+            $fileId = (string) ($photo->drive_file_id ?? '');
+            $url = (string) ($photo->drive_url ?? '');
+
+            $state = match (true) {
+                $fileId !== '' && !str_starts_with($fileId, 'local:') => 'drive',
+                str_starts_with($fileId, 'local:') => 'local',
+                str_starts_with($url, 'failed:') => 'failed',
+                str_starts_with($url, 'temp:') => 'uploading',
+                default => 'unknown',
+            };
+
+            return [
+                'id_photo' => $photo->id_photo,
+                'nama_file' => $photo->nama_file,
+                'state' => $state,
+                'drive_file_id' => $photo->drive_file_id,
+                'drive_url' => $photo->drive_url,
+                'uploaded_at' => $photo->uploaded_at?->format('d M Y, H:i'),
+            ];
+        })->values();
+
+        return response()->json([
+            'status_edit' => $model->status_edit->value,
+            'drive_folder_url' => $model->drive_folder_url,
+            'has_pending' => $photos->contains('state', 'uploading'),
+            'photos' => $photos,
+        ]);
     }
 
     /**

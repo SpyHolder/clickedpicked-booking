@@ -1,0 +1,393 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Contracts\DriveStorage;
+use App\Enums\CabangStudio;
+use App\Enums\EditStatus;
+use App\Enums\JenisRoom;
+use App\Enums\RequestSource;
+use App\Enums\RoomStatus;
+use App\Jobs\UploadToDriveJob;
+use App\Models\Admin;
+use App\Models\EditedPhoto;
+use App\Models\PhotoEditRequest;
+use App\Models\Room;
+use App\Models\Setting;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Tests\TestCase;
+
+class GoogleDriveIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Admin $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Cache::flush();
+
+        // Pastikan kredensial env host tidak bocor ke test kecuali diatur eksplisit per skenario
+        config([
+            'services.google_drive' => [
+                'client_id' => null,
+                'client_secret' => null,
+                'refresh_token' => null,
+                'client_email' => null,
+                'private_key' => null,
+                'folder_id' => null,
+            ],
+        ]);
+
+        $this->admin = Admin::create([
+            'nama' => 'Admin Drive',
+            'email' => 'admin-drive@clicked.studio',
+            'password' => Hash::make('password123'),
+            'no_hp' => '6281111111112',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_oauth_connect_redirects_to_google_and_stores_state(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+        ]);
+
+        $response = $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.settings.google-drive.connect'));
+
+        $response->assertRedirect();
+        $location = (string) $response->headers->get('Location');
+
+        $this->assertStringStartsWith('https://accounts.google.com/o/oauth2/v2/auth?', $location);
+        $this->assertStringContainsString('client_id=client-id-123', $location);
+        $this->assertStringContainsString('access_type=offline', $location);
+        $this->assertStringContainsString('prompt=consent', $location);
+        $this->assertStringContainsString(urlencode('https://www.googleapis.com/auth/drive'), $location);
+        $response->assertSessionHas('google_drive_oauth_state');
+    }
+
+    public function test_oauth_callback_rejects_invalid_state(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+        ]);
+
+        $response = $this->actingAs($this->admin, 'admin')
+            ->withSession(['google_drive_oauth_state' => 'expected-state'])
+            ->get(route('admin.settings.google-drive.callback', [
+                'state' => 'wrong-state',
+                'code' => 'some-code',
+            ]));
+
+        $response->assertRedirect(route('admin.settings.edit'))
+            ->assertSessionHas('error');
+
+        $this->assertNull(Setting::getValue('google_drive_refresh_token'));
+    }
+
+    public function test_oauth_callback_exchanges_code_saves_encrypted_token_and_disconnects(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+        ]);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.fake-access-token',
+                'refresh_token' => '1//fake-refresh-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/about*' => Http::response([
+                'user' => [
+                    'emailAddress' => 'clickedpicked@gmail.com',
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($this->admin, 'admin')
+            ->withSession(['google_drive_oauth_state' => 'valid-state-token'])
+            ->get(route('admin.settings.google-drive.callback', [
+                'state' => 'valid-state-token',
+                'code' => 'auth-code-999',
+            ]));
+
+        $response->assertRedirect(route('admin.settings.edit'))
+            ->assertSessionHas('success');
+
+        $encryptedToken = Setting::getValue('google_drive_refresh_token');
+        $this->assertNotEmpty($encryptedToken);
+        $this->assertSame('1//fake-refresh-token', Crypt::decryptString((string) $encryptedToken));
+        $this->assertSame('clickedpicked@gmail.com', Setting::getValue('google_drive_account_email'));
+
+        $drive = app(DriveStorage::class);
+        $this->assertTrue($drive->isConfigured());
+
+        $status = $drive->getConnectionStatus();
+        $this->assertSame('oauth', $status['mode']);
+        $this->assertSame('clickedpicked@gmail.com', $status['email']);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.settings.edit'))
+            ->assertOk()
+            ->assertSee('Terhubung (OAuth 2.0)')
+            ->assertSee('clickedpicked@gmail.com');
+
+        // Putuskan koneksi OAuth
+        $disconnect = $this->actingAs($this->admin, 'admin')
+            ->delete(route('admin.settings.google-drive.disconnect'));
+
+        $disconnect->assertRedirect(route('admin.settings.edit'))
+            ->assertSessionHas('success');
+
+        $this->assertNull(Setting::getValue('google_drive_refresh_token'));
+        $this->assertNull(Setting::getValue('google_drive_account_email'));
+        $this->assertFalse(app(DriveStorage::class)->isConfigured());
+    }
+
+    public function test_upload_photos_queues_drive_job_and_completes_via_google_drive_api(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+            'services.google_drive.folder_id' => 'parent-folder-id-1',
+        ]);
+
+        Storage::fake('private');
+        Queue::fake();
+
+        $editRequest = $this->createProcessingEditRequest();
+        $photoFile = UploadedFile::fake()->image('hasil_studio_01.jpg', 800, 1000);
+
+        $uploadResp = $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.edit-foto.upload', $editRequest->id_request), [
+                'photos' => [$photoFile],
+                'kategori_hasil' => 'foto_frame',
+            ]);
+
+        $uploadResp->assertRedirect()
+            ->assertSessionHas('success');
+
+        Queue::assertPushed(UploadToDriveJob::class, 1);
+
+        $photo = EditedPhoto::where('id_request', $editRequest->id_request)->firstOrFail();
+        $this->assertNull($photo->drive_file_id);
+        $this->assertStringStartsWith('temp:', (string) $photo->drive_url);
+
+        $tempPath = substr((string) $photo->drive_url, 5);
+        Storage::disk('private')->assertExists($tempPath);
+
+        // Cek endpoint JSON status saat masih antre
+        $this->actingAs($this->admin, 'admin')
+            ->getJson(route('admin.edit-foto.status', $editRequest->id_request))
+            ->assertOk()
+            ->assertJson([
+                'has_pending' => true,
+            ])
+            ->assertJsonPath('photos.0.state', 'uploading');
+
+        // Jalankan UploadToDriveJob dengan mock Google Drive API
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.upload-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                'id' => 'drive-folder-123',
+                'webViewLink' => 'https://drive.google.com/drive/folders/drive-folder-123',
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files/drive-folder-123/permissions?*' => Http::response([
+                'id' => 'anyoneWithLink',
+                'role' => 'reader',
+                'type' => 'anyone',
+            ], 200),
+            'https://www.googleapis.com/upload/drive/v3/files?*' => Http::response([
+                'id' => 'drive-file-456',
+                'webViewLink' => 'https://drive.google.com/file/d/drive-file-456/view',
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files/drive-file-456?*' => Http::response('', 204),
+        ]);
+
+        (new UploadToDriveJob($photo->id_photo, $tempPath))->handle(app(DriveStorage::class));
+
+        $editRequest->refresh();
+        $photo->refresh();
+
+        $this->assertSame('drive-folder-123', $editRequest->drive_folder_id);
+        $this->assertSame('https://drive.google.com/drive/folders/drive-folder-123', $editRequest->drive_folder_url);
+        $this->assertSame('drive-file-456', $photo->drive_file_id);
+        $this->assertSame('https://drive.google.com/file/d/drive-file-456/view', $photo->drive_url);
+        $this->assertNotNull($photo->uploaded_at);
+        Storage::disk('private')->assertMissing($tempPath);
+
+        Http::assertSent(function (HttpClientRequest $req) {
+            return $req->method() === 'POST'
+                && str_contains($req->url(), 'www.googleapis.com/drive/v3/files')
+                && ($req->data()['name'] ?? null) === 'ED-DRV12345 - Sinta Dewi'
+                && ($req->data()['parents'] ?? null) === ['parent-folder-id-1'];
+        });
+
+        // Cek endpoint status setelah unggahan selesai
+        $this->actingAs($this->admin, 'admin')
+            ->getJson(route('admin.edit-foto.status', $editRequest->id_request))
+            ->assertOk()
+            ->assertJson([
+                'has_pending' => false,
+                'drive_folder_url' => 'https://drive.google.com/drive/folders/drive-folder-123',
+            ])
+            ->assertJsonPath('photos.0.state', 'drive');
+
+        // Hapus foto juga mengirim DELETE ke Drive API
+        $this->actingAs($this->admin, 'admin')
+            ->delete(route('admin.edit-foto.photo.destroy', [$editRequest->id_request, $photo->id_photo]))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('edited_photos', ['id_photo' => $photo->id_photo]);
+        Http::assertSent(fn (HttpClientRequest $req) => $req->method() === 'DELETE'
+            && str_contains($req->url(), 'www.googleapis.com/drive/v3/files/drive-file-456'));
+    }
+
+    public function test_failed_drive_upload_marks_failed_and_admin_can_retry(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+        ]);
+
+        Storage::fake('private');
+
+        $editRequest = $this->createProcessingEditRequest();
+        $localPath = 'temp-edited/' . $editRequest->kode_request . '/photo_fail.jpg';
+        Storage::disk('private')->put($localPath, 'dummy-binary');
+
+        $photo = EditedPhoto::create([
+            'id_request' => $editRequest->id_request,
+            'kategori_hasil' => 'foto_frame',
+            'nama_file' => 'photo_fail.jpg',
+            'drive_file_id' => null,
+            'drive_url' => 'temp:' . $localPath,
+            'mime_type' => 'image/jpeg',
+            'ukuran_file' => 12,
+            'uploaded_at' => null,
+        ]);
+
+        $job = new UploadToDriveJob($photo->id_photo, $localPath);
+        $job->failed(new RuntimeException('Simulated network timeout'));
+
+        $photo->refresh();
+        $this->assertSame('failed:' . $localPath, $photo->drive_url);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.edit-foto.show', $editRequest->id_request))
+            ->assertOk()
+            ->assertSee('Gagal Mengunggah')
+            ->assertSee('Coba Lagi');
+
+        Queue::fake();
+
+        $retryResp = $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.edit-foto.photo.retry', [$editRequest->id_request, $photo->id_photo]));
+
+        $retryResp->assertRedirect()
+            ->assertSessionHas('success');
+
+        Queue::assertPushed(UploadToDriveJob::class, 1);
+        $this->assertSame('temp:' . $localPath, $photo->fresh()->drive_url);
+    }
+
+    public function test_service_account_jwt_token_exchange_works(): void
+    {
+        $opensslOptions = [
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ];
+        $windowsCnf = dirname(PHP_BINARY) . '/extras/ssl/openssl.cnf';
+        if (file_exists($windowsCnf)) {
+            $opensslOptions['config'] = $windowsCnf;
+        }
+
+        $keyResource = openssl_pkey_new($opensslOptions);
+        $this->assertNotFalse($keyResource);
+
+        $privateKeyPem = '';
+        openssl_pkey_export($keyResource, $privateKeyPem, null, $opensslOptions);
+        $this->assertNotEmpty($privateKeyPem);
+
+        config([
+            'services.google_drive.client_email' => 'drive-bot@studio-project.iam.gserviceaccount.com',
+            'services.google_drive.private_key' => $privateKeyPem,
+            'services.google_drive.folder_id' => 'shared-drive-folder',
+        ]);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.service-account-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                'id' => 'sa-folder-77',
+                'webViewLink' => 'https://drive.google.com/drive/folders/sa-folder-77',
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files/sa-folder-77/permissions?*' => Http::response([
+                'id' => 'anyoneWithLink',
+            ], 200),
+        ]);
+
+        $drive = app(DriveStorage::class);
+        $this->assertTrue($drive->isConfigured());
+        $this->assertSame('service_account', $drive->getConnectionStatus()['mode']);
+
+        $editRequest = $this->createProcessingEditRequest('ED-SA999999');
+        $folder = $drive->ensureRequestFolder($editRequest);
+
+        $this->assertSame('sa-folder-77', $folder['folder_id']);
+        Http::assertSent(function (HttpClientRequest $req) {
+            return $req->url() === 'https://oauth2.googleapis.com/token'
+                && ($req->data()['grant_type'] ?? null) === 'urn:ietf:params:oauth:grant-type:jwt-bearer'
+                && !empty($req->data()['assertion']);
+        });
+    }
+
+    private function createProcessingEditRequest(string $code = 'ED-DRV12345'): PhotoEditRequest
+    {
+        $room = Room::create([
+            'nama_room' => 'Room 2 Batu Lima',
+            'cabang' => CabangStudio::BATU_LIMA->value,
+            'jenis_room' => JenisRoom::PHOTO_STUDIO->value,
+            'deskripsi' => 'Studio self-photo',
+            'kapasitas' => 4,
+            'status' => RoomStatus::AKTIF->value,
+        ]);
+
+        return PhotoEditRequest::create([
+            'kode_request' => $code,
+            'id_room' => $room->id_room,
+            'sumber' => RequestSource::ADMIN->value,
+            'created_by' => $this->admin->id_admin,
+            'handled_by' => $this->admin->id_admin,
+            'nama_pelanggan' => 'Sinta Dewi',
+            'nomor_wa' => '6281234567890',
+            'persetujuan_data' => true,
+            'persetujuan_at' => now(),
+            'status_edit' => EditStatus::DIPROSES->value,
+        ]);
+    }
+}
