@@ -80,22 +80,43 @@
                     @endforeach
                 </div>
 
-                <form method="POST" action="{{ route('admin.booking.status', $booking->id_booking) }}"
-                    class="mt-5 border-t border-slate-100 pt-4">
-                    @csrf
-                    @method('PATCH')
-                    <label class="field-label text-xs">Ubah Status Booking Manual</label>
-                    <div class="flex gap-2">
-                        <select class="field-input text-sm" name="status">
-                            <option value="confirmed" @selected($bStatus === 'confirmed')>Dikonfirmasi (Confirmed)</option>
-                            <option value="done" @selected($bStatus === 'done')>Selesai (Done)</option>
-                            <option value="cancelled" @selected($bStatus === 'cancelled')>Dibatalkan (Cancelled)</option>
-                        </select>
-                        <button type="submit" class="shrink-0 rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
-                            Simpan Status
-                        </button>
-                    </div>
-                </form>
+                <div class="mt-5 border-t border-slate-100 pt-4">
+                    @if ($bStatus === 'pending')
+                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
+                            <p class="text-xs text-amber-900">
+                                Konfirmasi jadwal dilakukan lewat tombol <strong>Terima &amp; Konfirmasi Booking</strong> pada panel Bukti Pembayaran.
+                            </p>
+                            <form method="POST" action="{{ route('admin.booking.status', $booking->id_booking) }}"
+                                onsubmit="return confirm('Batalkan booking ini? Slot jadwal akan dibuka kembali.');">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="cancelled">
+                                <button type="submit" class="shrink-0 rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50">
+                                    Batalkan Booking
+                                </button>
+                            </form>
+                        </div>
+                    @elseif ($bStatus === 'confirmed')
+                        <form method="POST" action="{{ route('admin.booking.status', $booking->id_booking) }}">
+                            @csrf
+                            @method('PATCH')
+                            <label class="field-label text-xs">Perbarui Status Sesi Booking</label>
+                            <div class="flex gap-2">
+                                <select class="field-input text-sm" name="status">
+                                    <option value="done">Selesai (Done)</option>
+                                    <option value="cancelled">Dibatalkan (Cancelled)</option>
+                                </select>
+                                <button type="submit" class="shrink-0 rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
+                                    Simpan Status
+                                </button>
+                            </div>
+                        </form>
+                    @else
+                        <p class="text-xs text-slate-500">
+                            Status booking sudah final (<strong>{{ $booking->status_booking->label() }}</strong>).
+                        </p>
+                    @endif
+                </div>
             </div>
 
             {{-- Folder Foto Mentah (Raw Sesi · Private di Google Drive) --}}

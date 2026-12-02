@@ -122,4 +122,39 @@ class BookingFiltersAndUiPolishTest extends TestCase
             ->assertSee('submit-confirm-modal')
             ->assertSee('tempel / paste dinonaktifkan');
     }
+
+    public function test_admin_booking_detail_only_offers_valid_status_transitions(): void
+    {
+        $pendingBooking = Booking::create([
+            'kode_booking' => 'BK-PENDUX01',
+            'nama_pelanggan' => 'Tamu Pending',
+            'no_hp_pelanggan' => '6281211110000',
+            'tanggal_booking' => now()->toDateString(),
+            'status_booking' => BookingStatus::PENDING->value,
+            'total_harga' => 60000,
+        ]);
+
+        $confirmedBooking = Booking::create([
+            'kode_booking' => 'BK-CONFUX01',
+            'nama_pelanggan' => 'Tamu Confirmed',
+            'no_hp_pelanggan' => '6281211110001',
+            'tanggal_booking' => now()->toDateString(),
+            'status_booking' => BookingStatus::CONFIRMED->value,
+            'total_harga' => 60000,
+        ]);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.booking.show', $pendingBooking->id_booking))
+            ->assertOk()
+            ->assertSee('Batalkan Booking')
+            ->assertDontSee('<option value="confirmed"', false)
+            ->assertDontSee('<option value="done"', false);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.booking.show', $confirmedBooking->id_booking))
+            ->assertOk()
+            ->assertSee('<option value="done"', false)
+            ->assertSee('<option value="cancelled"', false)
+            ->assertDontSee('<option value="confirmed"', false);
+    }
 }
