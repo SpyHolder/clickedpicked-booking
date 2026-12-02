@@ -547,6 +547,104 @@
         </div>
     </div>
 </section>
+
+{{-- =========================================================================
+     LOKASI GOOGLE MAPS: 2 CABANG CLICKED PICKED STUDIOS
+     ========================================================================= --}}
+<section id="lokasi-studio" class="py-16 sm:py-24 border-t border-[var(--line)]">
+    <div class="t-wrap">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+                <div class="inline-flex items-center gap-1.5 text-[#7b2631] text-xs font-semibold uppercase tracking-wider font-mono">
+                    <i class="fa-solid fa-map-location-dot text-xs" aria-hidden="true"></i>
+                    <span>Lokasi &amp; Arah Peta</span>
+                </div>
+                <h2 class="t-h2 mt-1">Kunjungi dua cabang Clicked Picked Studios.</h2>
+                <p class="mt-2 t-body text-[#6b6255]">
+                    Gunakan peta interaktif di bawah ini untuk melihat rute langsung ke cabang <strong>Batu 5</strong> maupun <strong>Jalan Merdeka</strong>.
+                </p>
+            </div>
+            <div class="text-xs text-[#6b6255] font-mono tabular-nums">
+                <i class="fa-solid fa-clock mr-1 text-[#7b2631]" aria-hidden="true"></i>
+                Sen–Kam 13.00–22.00 · Jum–Min 11.00–22.00 WIB
+            </div>
+        </div>
+
+        <div class="mt-10 grid gap-8 lg:grid-cols-12 items-stretch">
+            {{-- Peta Cabang 1: Clicked Picked Studios (Batu 5) --}}
+            <div class="lg:col-span-6 rounded-3xl border border-[var(--line-strong)] bg-white p-5 sm:p-7 flex flex-col justify-between shadow-xs">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--line)]">
+                        <div>
+                            <span class="t-label font-bold text-[#7b2631]">Cabang 1 · Jl. Merdeka, Batu 5 Atas</span>
+                            <h3 class="t-h3 mt-1 text-[#181715]">Clicked Picked Studios</h3>
+                        </div>
+                        <span class="status-badge bg-[#7b2631] text-white">
+                            Photo Studio &amp; Booth
+                        </span>
+                    </div>
+
+                    <div class="mt-5 h-[320px] sm:h-[360px] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-slate-100">
+                        <iframe
+                            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d63828.67766026219!2d104.37585773125004!3d0.9303469000000186!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31d9736737b26eb3%3A0x41c6c8966b6a3f0e!2sClicked%20Picked%20Studios!5e0!3m2!1sid!2sid!4v1796204068287!5m2!1sid!2sid"
+                            class="h-full w-full border-0"
+                            title="Peta Lokasi Clicked Picked Studios (Cabang Batu 5)"
+                            allowfullscreen=""
+                            loading="lazy"
+                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                    </div>
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <span class="text-[#6b6255]">
+                        <i class="fa-solid fa-location-dot mr-1.5 text-[#7b2631]" aria-hidden="true"></i>
+                        Batu 5 Atas · Tanjungpinang
+                    </span>
+                    <a href="{{ route('booking.wizard') }}" class="t-link font-semibold text-[#7b2631]">
+                        <span>Booking Studio Batu 5</span>
+                        <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+
+            {{-- Peta Cabang 2: Clicked Picked Studios 2 (Jalan Merdeka) --}}
+            <div class="lg:col-span-6 rounded-3xl border border-[var(--line)] bg-[#f3ede1] p-5 sm:p-7 flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--line)]">
+                        <div>
+                            <span class="t-label font-bold text-[#2b2723]">Cabang 2 · Jl. Merdeka, Kota Lama</span>
+                            <h3 class="t-h3 mt-1 text-[#181715]">Clicked Picked Studios 2</h3>
+                        </div>
+                        <span class="status-badge border border-[#7b2631]/30 bg-white text-[#7b2631]">
+                            Khusus Walk-In Booth
+                        </span>
+                    </div>
+
+                    <div class="mt-5 h-[320px] sm:h-[360px] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-slate-100">
+                        <iframe
+                            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d63828.67766026219!2d104.37585773125004!3d0.9303469000000186!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31d96ddd1f3cd587%3A0xabf21ff3cbd270ad!2sClicked%20Picked%20Studios%202!5e0!3m2!1sid!2sid!4v1796204079468!5m2!1sid!2sid"
+                            class="h-full w-full border-0"
+                            title="Peta Lokasi Clicked Picked Studios 2 (Cabang Jalan Merdeka)"
+                            allowfullscreen=""
+                            loading="lazy"
+                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                    </div>
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <span class="text-[#6b6255]">
+                        <i class="fa-solid fa-location-dot mr-1.5 text-[#7b2631]" aria-hidden="true"></i>
+                        Jalan Merdeka · Tanjungpinang
+                    </span>
+                    <a href="{{ route('studio.index') }}" class="t-link font-semibold text-[#181715]">
+                        <span>Lihat Photo Booth Merdeka</span>
+                        <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
 @endsection
 
 @push('scripts')
