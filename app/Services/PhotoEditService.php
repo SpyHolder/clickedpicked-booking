@@ -98,14 +98,15 @@ class PhotoEditService
             ->get();
 
         foreach ($candidates as $detail) {
-            $dateStr = $detail->tanggal_sesi instanceof Carbon
-                ? $detail->tanggal_sesi->format('Y-m-d')
-                : substr((string) $detail->tanggal_sesi, 0, 10);
+            [$startTime, $blockEnd] = $this->detailScheduledBounds($detail);
+            $inScheduleWindow = $now->betweenIncluded(
+                $startTime->copy()->subMinutes(10),
+                $blockEnd->copy()->addHours(24)
+            );
+            $recentlyMarkedDone = $detail->booking?->status_booking === BookingStatus::DONE
+                && $detail->booking->updated_at?->betweenIncluded($now->copy()->subHours(24), $now->copy()->addMinutes(5));
 
-            $startTime = Carbon::parse($dateStr . ' ' . substr((string) $detail->jam_mulai, 0, 5))->subMinutes(10);
-            $endTime = Carbon::parse($dateStr . ' ' . substr((string) $detail->effectiveBlockEnd(), 0, 5))->addHours(24);
-
-            if ($now->betweenIncluded($startTime, $endTime)) {
+            if ($inScheduleWindow || $recentlyMarkedDone) {
                 return $detail;
             }
         }
@@ -114,8 +115,8 @@ class PhotoEditService
     }
 
     /**
-     * Cari sesi booking aktif / baru selesai hari ini di studio tertentu untuk auto-prefill form QR.
-     * Hanya mengisi jika sesi terbaru yang aktif belum mengirim request edit foto (yang tidak ditolak).
+     * Cari sesi booking aktif / baru selesai hari ini (atau baru ditandai Selesai oleh admin dalam 60 menit terakhir)
+     * di studio tertentu untuk auto-prefill form QR. Hanya mengisi jika sesi terbaru belum mengirim request edit foto.
      */
     public function findCurrentSessionForQrPrefill(Room $room, ?Carbon $now = null): ?BookingDetail
     {
@@ -125,31 +126,54 @@ class PhotoEditService
 
         $now = $now ?? now();
         $today = $now->toDateString();
+        $recentCutoff = $now->copy()->subMinutes(60);
 
         $candidates = BookingDetail::with('booking')
             ->where('id_room', $room->id_room)
-            ->whereDate('tanggal_sesi', $today)
-            ->whereHas('booking', function ($query) {
-                $query->whereIn('status_booking', [
-                    BookingStatus::CONFIRMED->value,
-                    BookingStatus::DONE->value,
-                ]);
+            ->where(function ($query) use ($today, $recentCutoff) {
+                $query->whereDate('tanggal_sesi', $today)
+                    ->whereHas('booking', function ($q) {
+                        $q->whereIn('status_booking', [
+                            BookingStatus::CONFIRMED->value,
+                            BookingStatus::DONE->value,
+                        ]);
+                    })
+                    ->orWhereHas('booking', function ($q) use ($recentCutoff) {
+                        $q->where('status_booking', BookingStatus::DONE->value)
+                            ->where('updated_at', '>=', $recentCutoff);
+                    });
             })
-            ->orderByDesc('jam_mulai')
             ->get();
 
         $latestActiveDetail = null;
+        $latestTimestamp = -1;
+
         foreach ($candidates as $detail) {
-            $dateStr = $detail->tanggal_sesi instanceof Carbon
-                ? $detail->tanggal_sesi->format('Y-m-d')
-                : substr((string) $detail->tanggal_sesi, 0, 10);
+            [$startTime, $blockEnd] = $this->detailScheduledBounds($detail);
+            $inScheduleWindow = $now->betweenIncluded(
+                $startTime->copy()->subMinutes(10),
+                $blockEnd->copy()->addMinutes(60)
+            );
+            $doneUpdatedAt = $detail->booking?->updated_at;
+            $recentlyMarkedDone = $detail->booking?->status_booking === BookingStatus::DONE
+                && $doneUpdatedAt
+                && $doneUpdatedAt->betweenIncluded($recentCutoff, $now->copy()->addMinutes(5));
 
-            $windowStart = Carbon::parse($dateStr . ' ' . substr((string) $detail->jam_mulai, 0, 5))->subMinutes(10);
-            $windowEnd = Carbon::parse($dateStr . ' ' . substr((string) $detail->effectiveBlockEnd(), 0, 5))->addMinutes(60);
+            if (!$inScheduleWindow && !$recentlyMarkedDone) {
+                continue;
+            }
 
-            if ($now->betweenIncluded($windowStart, $windowEnd)) {
+            $activityTimestamp = $inScheduleWindow
+                ? $startTime->getTimestamp()
+                : $doneUpdatedAt->getTimestamp();
+
+            if ($recentlyMarkedDone && $inScheduleWindow) {
+                $activityTimestamp = max($activityTimestamp, $doneUpdatedAt->getTimestamp());
+            }
+
+            if ($activityTimestamp >= $latestTimestamp) {
+                $latestTimestamp = $activityTimestamp;
                 $latestActiveDetail = $detail;
-                break;
             }
         }
 
@@ -162,6 +186,23 @@ class PhotoEditService
             ->exists();
 
         return $alreadySubmitted ? null : $latestActiveDetail;
+    }
+
+    /**
+     * Hitung Carbon awal sesi & akhir blok jeda dari satu record BookingDetail.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function detailScheduledBounds(BookingDetail $detail): array
+    {
+        $dateStr = $detail->tanggal_sesi instanceof Carbon
+            ? $detail->tanggal_sesi->format('Y-m-d')
+            : substr((string) $detail->tanggal_sesi, 0, 10);
+
+        $start = Carbon::parse($dateStr . ' ' . substr((string) $detail->jam_mulai, 0, 5));
+        $blockEnd = Carbon::parse($dateStr . ' ' . substr((string) $detail->effectiveBlockEnd(), 0, 5));
+
+        return [$start, $blockEnd];
     }
 
     /**

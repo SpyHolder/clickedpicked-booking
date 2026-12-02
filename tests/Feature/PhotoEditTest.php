@@ -507,4 +507,77 @@ class PhotoEditTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_qr_form_autofills_booking_recently_marked_done_by_admin_and_resets_after_submit(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 2, 16, 40, 0));
+
+        try {
+            $booking = Booking::create([
+                'kode_booking' => 'BK-DONE345',
+                'nama_pelanggan' => 'Mas Rusdi',
+                'no_hp_pelanggan' => '6285282530736',
+                'tanggal_booking' => now()->toDateString(),
+                'status_booking' => BookingStatus::CONFIRMED->value,
+                'total_harga' => 120000,
+            ]);
+            $detail = BookingDetail::create([
+                'id_booking' => $booking->id_booking,
+                'id_room' => $this->activeRoom->id_room,
+                'id_package' => null,
+                'tanggal_sesi' => now()->addDay()->toDateString(),
+                'jam_mulai' => '08:30',
+                'jam_selesai' => '08:38',
+                'jam_blok_selesai' => '09:00',
+                'jumlah_orang' => 4,
+                'harga_satuan' => 30000,
+                'harga' => 120000,
+            ]);
+
+            // Sebelum ditandai selesai (dan jadwal masih besok): tidak prefill
+            $this->get(route('edit-foto.form', $this->activeRoom->id_room))
+                ->assertOk()
+                ->assertDontSee('Mas Rusdi');
+
+            // Admin mengubah status menjadi Selesai (Done)
+            $this->actingAs($this->admin, 'admin')
+                ->patch(route('admin.booking.status', $booking->id_booking), [
+                    'status' => BookingStatus::DONE->value,
+                ])
+                ->assertRedirect();
+
+            // Scan QR langsung otomatis mengisi Mas Rusdi
+            $this->get(route('edit-foto.form', $this->activeRoom->id_room))
+                ->assertOk()
+                ->assertSee('Data Sesi Aktif Terisi Otomatis')
+                ->assertSee('BK-DONE345')
+                ->assertSee('Mas Rusdi')
+                ->assertSee('085282530736');
+
+            // Pelanggan mengirim request -> tertaut ke booking & detail, lalu scan ulang reset ke kosong
+            $this->post(route('edit-foto.store', $this->activeRoom->id_room), [
+                'nama_pelanggan' => 'Mas Rusdi',
+                'nomor_wa' => '085282530736',
+                'nomor_wa_confirmation' => '085282530736',
+                'jenis_layanan' => 'foto_frame',
+                'items' => [
+                    ['nama_file' => 'IMG_2001', 'instruksi_edit' => 'Natural'],
+                ],
+                'persetujuan_data' => '1',
+                'website' => '',
+            ])->assertRedirect();
+
+            $this->assertDatabaseHas('photo_edit_requests', [
+                'id_booking' => $booking->id_booking,
+                'id_detail' => $detail->id_detail,
+            ]);
+
+            $this->get(route('edit-foto.form', $this->activeRoom->id_room))
+                ->assertOk()
+                ->assertDontSee('Data Sesi Aktif Terisi Otomatis')
+                ->assertDontSee('Mas Rusdi');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }
