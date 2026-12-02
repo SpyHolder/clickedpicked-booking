@@ -329,43 +329,73 @@ class GoogleDriveStorage implements DriveStorage
         }
 
         $safeFileId = $matchedItem['id'];
+        $cacheKey = "gdrive_thumb_{$safeFileId}";
+        $cached = Cache::get($cacheKey);
 
-        return Cache::remember("gdrive_thumb_{$safeFileId}", now()->addMinutes(30), function () use ($safeFileId, $matchedItem) {
-            $token = $this->getAccessToken();
-            $thumbLink = $matchedItem['thumbnail_link'] ?? null;
-
-            if ($thumbLink) {
-                $sizedUrl = preg_replace('/=s\d+$/', '=s480', $thumbLink) ?: $thumbLink;
-                $res = Http::timeout(10)->get($sizedUrl);
-                if (!$res->successful()) {
-                    $res = Http::withToken($token)->timeout(10)->get($sizedUrl);
-                }
-                if ($res->successful() && $res->body() !== '') {
-                    return [
-                        'body' => $res->body(),
-                        'content_type' => $res->header('Content-Type') ?: 'image/jpeg',
-                    ];
-                }
+        if (is_array($cached) && !empty($cached['body_b64'])) {
+            $decoded = base64_decode((string) $cached['body_b64'], true);
+            if ($decoded !== false && $decoded !== '') {
+                return [
+                    'body' => $decoded,
+                    'content_type' => (string) ($cached['content_type'] ?? 'image/jpeg'),
+                ];
             }
+        }
 
-            $mediaRes = Http::withToken($token)
-                ->timeout(25)
-                ->get(self::DRIVE_API_BASE . "/files/{$safeFileId}?alt=media&supportsAllDrives=true");
+        $fetched = $this->fetchThumbnailBytesFromDrive($safeFileId, $matchedItem);
+        if ($fetched === null) {
+            return null;
+        }
 
-            if (!$mediaRes->successful() || $mediaRes->body() === '') {
-                return null;
+        // Encode base64 agar byte biner gambar aman disimpan di driver cache database (MySQL utf8mb4)
+        Cache::put($cacheKey, [
+            'body_b64' => base64_encode($fetched['body']),
+            'content_type' => $fetched['content_type'],
+        ], now()->addMinutes(30));
+
+        return $fetched;
+    }
+
+    /**
+     * @param array{id: string, name: string, mime_type: string, thumbnail_link: ?string} $matchedItem
+     * @return array{body: string, content_type: string}|null
+     */
+    private function fetchThumbnailBytesFromDrive(string $safeFileId, array $matchedItem): ?array
+    {
+        $token = $this->getAccessToken();
+        $thumbLink = $matchedItem['thumbnail_link'] ?? null;
+
+        if ($thumbLink) {
+            $sizedUrl = preg_replace('/=s\d+$/', '=s480', $thumbLink) ?: $thumbLink;
+            $res = Http::timeout(10)->get($sizedUrl);
+            if (!$res->successful()) {
+                $res = Http::withToken($token)->timeout(10)->get($sizedUrl);
             }
-
-            $resized = $this->shrinkImageForThumbnail($mediaRes->body());
-            if ($resized !== null) {
-                return ['body' => $resized, 'content_type' => 'image/jpeg'];
+            if ($res->successful() && $res->body() !== '') {
+                return [
+                    'body' => $res->body(),
+                    'content_type' => $res->header('Content-Type') ?: 'image/jpeg',
+                ];
             }
+        }
 
-            return [
-                'body' => $mediaRes->body(),
-                'content_type' => $mediaRes->header('Content-Type') ?: ($matchedItem['mime_type'] ?? 'image/jpeg'),
-            ];
-        });
+        $mediaRes = Http::withToken($token)
+            ->timeout(25)
+            ->get(self::DRIVE_API_BASE . "/files/{$safeFileId}?alt=media&supportsAllDrives=true");
+
+        if (!$mediaRes->successful() || $mediaRes->body() === '') {
+            return null;
+        }
+
+        $resized = $this->shrinkImageForThumbnail($mediaRes->body());
+        if ($resized !== null) {
+            return ['body' => $resized, 'content_type' => 'image/jpeg'];
+        }
+
+        return [
+            'body' => $mediaRes->body(),
+            'content_type' => $mediaRes->header('Content-Type') ?: ($matchedItem['mime_type'] ?? 'image/jpeg'),
+        ];
     }
 
     /**

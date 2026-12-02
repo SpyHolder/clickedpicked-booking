@@ -812,6 +812,53 @@ class GoogleDriveIntegrationTest extends TestCase
         }
     }
 
+    public function test_thumbnail_cache_stores_binary_jpeg_safely_in_utf8_database_cache(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+        ]);
+
+        // Simulasi byte JPEG mentah yang memiliki byte non-UTF-8 (\xFF\xD8\xFF\xE0)
+        $binaryJpeg = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xFF\xD9";
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.bin-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                'files' => [[
+                    'id' => 'file-bin-001',
+                    'name' => 'RAW_BINARY.jpg',
+                    'mimeType' => 'image/jpeg',
+                    'thumbnailLink' => 'https://lh3.googleusercontent.com/bin001=s220',
+                ]],
+            ], 200),
+            'https://lh3.googleusercontent.com/bin001=s480' => Http::response($binaryJpeg, 200, [
+                'Content-Type' => 'image/jpeg',
+            ]),
+        ]);
+
+        $drive = app(DriveStorage::class);
+        $first = $drive->fetchImageThumbnail('file-bin-001', 'folder-bin-99');
+
+        $this->assertNotNull($first);
+        $this->assertSame($binaryJpeg, $first['body']);
+
+        // Pastikan payload cache murni ASCII/UTF-8 base64 (aman untuk MySQL utf8mb4 cache table)
+        $cachedPayload = Cache::get('gdrive_thumb_file-bin-001');
+        $this->assertIsArray($cachedPayload);
+        $this->assertArrayHasKey('body_b64', $cachedPayload);
+        $this->assertTrue(mb_check_encoding((string) $cachedPayload['body_b64'], 'UTF-8'));
+        $this->assertSame(base64_encode($binaryJpeg), $cachedPayload['body_b64']);
+
+        // Pemanggilan kedua mengambil dari cache tanpa gagal decode
+        $second = $drive->fetchImageThumbnail('file-bin-001', 'folder-bin-99');
+        $this->assertSame($binaryJpeg, $second['body']);
+    }
+
     private function createProcessingEditRequest(string $code = 'ED-DRV12345'): PhotoEditRequest
     {
         $room = Room::create([
