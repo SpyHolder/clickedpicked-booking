@@ -12,6 +12,7 @@ use App\Models\EditedPhoto;
 use App\Models\PhotoEditRequest;
 use App\Models\Room;
 use App\Models\RoomPackage;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -362,5 +363,148 @@ class PhotoEditTest extends TestCase
         $this->assertEquals(10, $this->activeRoom->durasi_menit);
         $this->assertEquals(30, $this->activeRoom->jeda_booking_menit);
         $this->assertEquals('Studio dengan tarif per orang baru', $this->activeRoom->deskripsi);
+    }
+
+    public function test_qr_form_autofills_active_confirmed_session_and_resets_after_submission(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 2, 10, 12, 0));
+
+        try {
+            // Sesi sebelumnya jam 09:00 yang tidak mengirim edit foto
+            $prevBooking = Booking::create([
+                'kode_booking' => 'BK-PREV0900',
+                'nama_pelanggan' => 'Budi Pagi',
+                'no_hp_pelanggan' => '628111222333',
+                'tanggal_booking' => now()->toDateString(),
+                'status_booking' => BookingStatus::CONFIRMED->value,
+                'total_harga' => 60000,
+            ]);
+            BookingDetail::create([
+                'id_booking' => $prevBooking->id_booking,
+                'id_room' => $this->activeRoom->id_room,
+                'id_package' => null,
+                'tanggal_sesi' => now()->toDateString(),
+                'jam_mulai' => '09:00',
+                'jam_selesai' => '09:08',
+                'jam_blok_selesai' => '09:30',
+                'jumlah_orang' => 2,
+                'harga_satuan' => 30000,
+                'harga' => 60000,
+            ]);
+
+            // Sesi aktif/baru selesai jam 10:00
+            $activeBooking = Booking::create([
+                'kode_booking' => 'BK-ACTIVE10',
+                'nama_pelanggan' => 'Ayu Lestari',
+                'no_hp_pelanggan' => '6281234509876',
+                'tanggal_booking' => now()->toDateString(),
+                'status_booking' => BookingStatus::CONFIRMED->value,
+                'total_harga' => 90000,
+            ]);
+            $activeDetail = BookingDetail::create([
+                'id_booking' => $activeBooking->id_booking,
+                'id_room' => $this->activeRoom->id_room,
+                'id_package' => null,
+                'tanggal_sesi' => now()->toDateString(),
+                'jam_mulai' => '10:00',
+                'jam_selesai' => '10:08',
+                'jam_blok_selesai' => '10:30',
+                'jumlah_orang' => 3,
+                'harga_satuan' => 30000,
+                'harga' => 90000,
+            ]);
+
+            // Scan QR pertama kali: data sesi aktif otomatis terisi
+            $this->get(route('edit-foto.form', $this->activeRoom->id_room))
+                ->assertOk()
+                ->assertSee('Data Sesi Aktif Terisi Otomatis')
+                ->assertSee('BK-ACTIVE10')
+                ->assertSee('Ayu Lestari')
+                ->assertSee('081234509876');
+
+            // Pelanggan submit form request edit foto
+            $this->post(route('edit-foto.store', $this->activeRoom->id_room), [
+                'nama_pelanggan' => 'Ayu Lestari',
+                'nomor_wa' => '081234509876',
+                'nomor_wa_confirmation' => '081234509876',
+                'jenis_layanan' => 'foto_frame',
+                'items' => [
+                    ['nama_file' => 'DSC_0101', 'instruksi_edit' => 'Cerahkan sedikit'],
+                ],
+                'persetujuan_data' => '1',
+                'website' => '',
+            ])->assertRedirect();
+
+            $this->assertDatabaseHas('photo_edit_requests', [
+                'id_booking' => $activeBooking->id_booking,
+                'id_detail' => $activeDetail->id_detail,
+            ]);
+
+            // Scan QR lagi setelah dikirim: form reset kembali kosong (tidak mundur ke sesi 09:00)
+            $this->get(route('edit-foto.form', $this->activeRoom->id_room))
+                ->assertOk()
+                ->assertDontSee('Data Sesi Aktif Terisi Otomatis')
+                ->assertDontSee('Ayu Lestari')
+                ->assertDontSee('Budi Pagi');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_qr_form_does_not_autofill_pending_or_future_day_booking(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 2, 10, 12, 0));
+
+        try {
+            $pendingBooking = Booking::create([
+                'kode_booking' => 'BK-PEND001',
+                'nama_pelanggan' => 'Tamu Belum Bayar',
+                'no_hp_pelanggan' => '628199998888',
+                'tanggal_booking' => now()->toDateString(),
+                'status_booking' => BookingStatus::PENDING->value,
+                'total_harga' => 30000,
+            ]);
+            BookingDetail::create([
+                'id_booking' => $pendingBooking->id_booking,
+                'id_room' => $this->activeRoom->id_room,
+                'id_package' => null,
+                'tanggal_sesi' => now()->toDateString(),
+                'jam_mulai' => '10:00',
+                'jam_selesai' => '10:08',
+                'jam_blok_selesai' => '10:30',
+                'jumlah_orang' => 1,
+                'harga_satuan' => 30000,
+                'harga' => 30000,
+            ]);
+
+            $tomorrowBooking = Booking::create([
+                'kode_booking' => 'BK-TOMORROW',
+                'nama_pelanggan' => 'Tamu Besok',
+                'no_hp_pelanggan' => '628177776666',
+                'tanggal_booking' => now()->toDateString(),
+                'status_booking' => BookingStatus::CONFIRMED->value,
+                'total_harga' => 30000,
+            ]);
+            BookingDetail::create([
+                'id_booking' => $tomorrowBooking->id_booking,
+                'id_room' => $this->activeRoom->id_room,
+                'id_package' => null,
+                'tanggal_sesi' => now()->addDay()->toDateString(),
+                'jam_mulai' => '10:00',
+                'jam_selesai' => '10:08',
+                'jam_blok_selesai' => '10:30',
+                'jumlah_orang' => 1,
+                'harga_satuan' => 30000,
+                'harga' => 30000,
+            ]);
+
+            $this->get(route('edit-foto.form', $this->activeRoom->id_room))
+                ->assertOk()
+                ->assertDontSee('Data Sesi Aktif Terisi Otomatis')
+                ->assertDontSee('Tamu Belum Bayar')
+                ->assertDontSee('Tamu Besok');
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

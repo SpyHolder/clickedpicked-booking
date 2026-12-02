@@ -53,6 +53,11 @@
                     $oldItems[] = ['nama_file' => '', 'instruksi_edit' => ''];
                 }
             }
+
+            $prefillSession = $prefillBooking ?? null;
+            $prefillName = $prefillSession?->booking?->nama_pelanggan ?? '';
+            $rawPrefillPhone = (string) ($prefillSession?->booking?->no_hp_pelanggan ?? '');
+            $prefillPhone = str_starts_with($rawPrefillPhone, '62') ? '0' . substr($rawPrefillPhone, 2) : $rawPrefillPhone;
         @endphp
 
         <form method="POST" action="{{ route('edit-foto.store', $room->id_room) }}" class="mt-6 space-y-6" id="edit-foto-form">
@@ -69,11 +74,29 @@
                 <h2 class="t-h3">1. Data Pelanggan</h2>
                 <p class="mt-1 text-xs text-[#5c5549]">Gunakan nomor WhatsApp yang sama dengan saat booking agar sesi Anda otomatis terhubung.</p>
 
+                @if ($prefillSession)
+                    <div id="prefill-session-banner" class="mt-4 flex flex-wrap items-center justify-between gap-3 border border-emerald-700/30 bg-emerald-50 px-4 py-3 text-xs text-emerald-950">
+                        <div>
+                            <p class="font-bold">
+                                <i class="fa-solid fa-circle-check mr-1 text-emerald-700" aria-hidden="true"></i>
+                                Data Sesi Aktif Terisi Otomatis ({{ $prefillSession->booking?->kode_booking }})
+                            </p>
+                            <p class="mt-0.5 text-[11px] text-emerald-900">
+                                Sesi {{ substr((string) $prefillSession->jam_mulai, 0, 5) }} – {{ substr($prefillSession->effectiveBlockEnd(), 0, 5) }} WIB · Periksa kembali nama &amp; nomor WhatsApp Anda sebelum mengirim.
+                            </p>
+                        </div>
+                        <button type="button" id="clear-prefill-btn"
+                            class="shrink-0 border border-emerald-700/40 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-950 hover:bg-emerald-100 cursor-pointer">
+                            Bukan Anda? Kosongkan Form
+                        </button>
+                    </div>
+                @endif
+
                 <div class="mt-5 space-y-4">
                     <div>
                         <label for="nama_pelanggan" class="field-label">Nama Lengkap *</label>
                         <input type="text" id="nama_pelanggan" name="nama_pelanggan" maxlength="100"
-                            value="{{ old('nama_pelanggan') }}"
+                            value="{{ old('nama_pelanggan', $prefillName) }}"
                             class="field-input" placeholder="Masukkan nama lengkap Anda" required>
                         @error('nama_pelanggan')
                             <p class="field-error">{{ $message }}</p>
@@ -84,7 +107,7 @@
                         <div>
                             <label for="nomor_wa" class="field-label">Nomor WhatsApp *</label>
                             <input type="tel" id="nomor_wa" name="nomor_wa"
-                                value="{{ old('nomor_wa') }}"
+                                value="{{ old('nomor_wa', $prefillPhone) }}"
                                 class="field-input" placeholder="081234567890" required>
                             @error('nomor_wa')
                                 <p class="field-error">{{ $message }}</p>
@@ -94,7 +117,7 @@
                         <div>
                             <label for="nomor_wa_confirmation" class="field-label">Ulangi Nomor WhatsApp *</label>
                             <input type="tel" id="nomor_wa_confirmation" name="nomor_wa_confirmation"
-                                value="{{ old('nomor_wa_confirmation') }}"
+                                value="{{ old('nomor_wa_confirmation', $prefillPhone) }}"
                                 autocomplete="off"
                                 class="field-input" placeholder="Ketik ulang nomor WhatsApp" required>
                             <p class="mt-1 text-[11px] text-[#5c5549]">Ketik ulang secara manual (tempel / paste dinonaktifkan).</p>
@@ -548,8 +571,20 @@
     });
 
     // Nonaktifkan paste & drop pada kolom konfirmasi nomor WhatsApp (PRD FE 6.3)
+    const namaInput = document.getElementById('nama_pelanggan');
     const waInput = document.getElementById('nomor_wa');
     const waConfirmInput = document.getElementById('nomor_wa_confirmation');
+    const clearPrefillBtn = document.getElementById('clear-prefill-btn');
+    const prefillBanner = document.getElementById('prefill-session-banner');
+
+    clearPrefillBtn?.addEventListener('click', function () {
+        if (namaInput) namaInput.value = '';
+        if (waInput) waInput.value = '';
+        if (waConfirmInput) waConfirmInput.value = '';
+        prefillBanner?.classList.add('hidden');
+        namaInput?.focus();
+    });
+
     ['paste', 'drop'].forEach(evt => {
         waConfirmInput?.addEventListener(evt, function (e) {
             e.preventDefault();

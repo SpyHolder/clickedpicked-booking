@@ -43,10 +43,15 @@ class PhotoEditController extends Controller
             ->orderBy('kode_frame')
             ->get();
 
+        $prefillBooking = $roomModel->status === RoomStatus::AKTIF
+            ? $this->photoEditService->findCurrentSessionForQrPrefill($roomModel)
+            : null;
+
         return view('edit-foto.form', [
             'room' => $roomModel,
             'frames' => $frames,
             'isInactive' => $roomModel->status !== RoomStatus::AKTIF,
+            'prefillBooking' => $prefillBooking,
         ]);
     }
 

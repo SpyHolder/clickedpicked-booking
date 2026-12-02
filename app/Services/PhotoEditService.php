@@ -7,6 +7,7 @@ use App\Enums\BookingStatus;
 use App\Enums\DeliveryStatus;
 use App\Enums\EditStatus;
 use App\Enums\RequestSource;
+use App\Enums\RoomStatus;
 use App\Jobs\UploadToDriveJob;
 use App\Models\Booking;
 use App\Models\BookingDetail;
@@ -101,8 +102,8 @@ class PhotoEditService
                 ? $detail->tanggal_sesi->format('Y-m-d')
                 : substr((string) $detail->tanggal_sesi, 0, 10);
 
-            $startTime = Carbon::parse($dateStr . ' ' . $detail->jam_mulai);
-            $endTime = Carbon::parse($dateStr . ' ' . $detail->jam_selesai)->addHours(24);
+            $startTime = Carbon::parse($dateStr . ' ' . substr((string) $detail->jam_mulai, 0, 5))->subMinutes(10);
+            $endTime = Carbon::parse($dateStr . ' ' . substr((string) $detail->effectiveBlockEnd(), 0, 5))->addHours(24);
 
             if ($now->betweenIncluded($startTime, $endTime)) {
                 return $detail;
@@ -110,6 +111,57 @@ class PhotoEditService
         }
 
         return null;
+    }
+
+    /**
+     * Cari sesi booking aktif / baru selesai hari ini di studio tertentu untuk auto-prefill form QR.
+     * Hanya mengisi jika sesi terbaru yang aktif belum mengirim request edit foto (yang tidak ditolak).
+     */
+    public function findCurrentSessionForQrPrefill(Room $room, ?Carbon $now = null): ?BookingDetail
+    {
+        if ($room->status !== RoomStatus::AKTIF) {
+            return null;
+        }
+
+        $now = $now ?? now();
+        $today = $now->toDateString();
+
+        $candidates = BookingDetail::with('booking')
+            ->where('id_room', $room->id_room)
+            ->whereDate('tanggal_sesi', $today)
+            ->whereHas('booking', function ($query) {
+                $query->whereIn('status_booking', [
+                    BookingStatus::CONFIRMED->value,
+                    BookingStatus::DONE->value,
+                ]);
+            })
+            ->orderByDesc('jam_mulai')
+            ->get();
+
+        $latestActiveDetail = null;
+        foreach ($candidates as $detail) {
+            $dateStr = $detail->tanggal_sesi instanceof Carbon
+                ? $detail->tanggal_sesi->format('Y-m-d')
+                : substr((string) $detail->tanggal_sesi, 0, 10);
+
+            $windowStart = Carbon::parse($dateStr . ' ' . substr((string) $detail->jam_mulai, 0, 5))->subMinutes(10);
+            $windowEnd = Carbon::parse($dateStr . ' ' . substr((string) $detail->effectiveBlockEnd(), 0, 5))->addMinutes(60);
+
+            if ($now->betweenIncluded($windowStart, $windowEnd)) {
+                $latestActiveDetail = $detail;
+                break;
+            }
+        }
+
+        if (!$latestActiveDetail) {
+            return null;
+        }
+
+        $alreadySubmitted = $latestActiveDetail->photoEditRequests()
+            ->where('status_edit', '!=', EditStatus::DITOLAK->value)
+            ->exists();
+
+        return $alreadySubmitted ? null : $latestActiveDetail;
     }
 
     /**
