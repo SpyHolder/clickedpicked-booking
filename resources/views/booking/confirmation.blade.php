@@ -72,12 +72,9 @@
                             </strong>
                         </div>
                         <div class="t-row">
-                            <span class="text-[#5c5549]">Jadwal Sesi Foto</span>
+                            <span class="text-[#5c5549]">Jadwal Sesi</span>
                             <strong class="font-medium text-[#1e1b16]">
-                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr((string) $firstDetail->jam_selesai, 0, 5) }} WIB
-                                @if ($firstDetail->jam_blok_selesai && substr((string) $firstDetail->jam_blok_selesai, 0, 5) !== substr((string) $firstDetail->jam_selesai, 0, 5))
-                                    <span class="block text-xs font-normal text-[#5c5549]">Sesi {{ $firstDetail->room?->sessionDurationMenit() ?? 8 }} mnt · jeda blok s/d {{ substr((string) $firstDetail->jam_blok_selesai, 0, 5) }} WIB</span>
-                                @endif
+                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr($firstDetail->effectiveBlockEnd(), 0, 5) }} WIB
                             </strong>
                         </div>
                     @endif

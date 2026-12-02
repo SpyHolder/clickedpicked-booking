@@ -44,7 +44,7 @@
                                 {{ $firstDetail->jumlah_orang }} orang × Rp {{ number_format($firstDetail->harga_satuan ?? ($firstDetail->harga / max(1, $firstDetail->jumlah_orang)), 0, ',', '.') }}
                             </span>
                             <span class="font-medium text-[#1e1b16]">
-                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr((string) $firstDetail->jam_selesai, 0, 5) }} WIB
+                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr($firstDetail->effectiveBlockEnd(), 0, 5) }} WIB
                             </span>
                         </div>
                     @endif

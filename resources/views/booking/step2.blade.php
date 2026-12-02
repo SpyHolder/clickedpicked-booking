@@ -165,32 +165,30 @@
                 const button = document.createElement('button');
                 button.type = 'button';
 
-                const rangeLabel = endSession ? `${time} – ${endSession} WIB` : `${time} WIB`;
-                const subLabel = blockEnd ? `<span class="mt-0.5 block text-[11px] font-normal opacity-75">blok s/d ${blockEnd}</span>` : '';
+                const displayEnd = blockEnd || endSession;
+                const rangeLabel = displayEnd ? `${time} - ${displayEnd}` : `${time} WIB`;
 
-                button.innerHTML = `<span class="block">${rangeLabel}</span>${subLabel}`;
+                button.textContent = rangeLabel;
 
                 if (!isAvailable) {
                     button.disabled = true;
-                    button.className = 'cursor-not-allowed rounded-[2px] border border-[var(--line)] bg-[#e7dfcf]/60 p-3 text-sm font-medium text-[#5c5549]/60 line-through';
+                    button.className = 'cursor-not-allowed rounded-[2px] border border-[var(--line)] bg-[#e7dfcf]/60 p-3.5 text-sm font-medium text-[#5c5549]/60 line-through';
                 } else {
                     const isSelected = selectedInput.value === time;
                     button.className = isSelected
-                        ? 'rounded-[2px] border border-[#1e1b16] bg-[#1e1b16] p-3 text-sm font-semibold text-[#f4efe5] transition cursor-pointer'
-                        : 'rounded-[2px] border border-[var(--line-strong)] bg-white p-3 text-sm font-medium text-[#1e1b16] transition hover:border-[#1e1b16] hover:bg-[#e7dfcf] cursor-pointer';
+                        ? 'rounded-[2px] border border-[#1e1b16] bg-[#1e1b16] p-3.5 text-sm font-semibold text-[#f4efe5] transition cursor-pointer'
+                        : 'rounded-[2px] border border-[var(--line-strong)] bg-white p-3.5 text-sm font-medium text-[#1e1b16] transition hover:border-[#1e1b16] hover:bg-[#e7dfcf] cursor-pointer';
 
                     button.onclick = () => {
                         selectedInput.value = time;
                         if (slotBadge) {
-                            slotBadge.textContent = blockEnd
-                                ? `Terpilih: ${rangeLabel} (jeda s/d ${blockEnd})`
-                                : `Terpilih: ${rangeLabel}`;
+                            slotBadge.textContent = `Terpilih: ${rangeLabel} WIB`;
                             slotBadge.classList.remove('hidden');
                         }
                         slotsContainer.querySelectorAll('button:not(:disabled)').forEach(item => {
-                            item.className = 'rounded-[2px] border border-[var(--line-strong)] bg-white p-3 text-sm font-medium text-[#1e1b16] transition hover:border-[#1e1b16] hover:bg-[#e7dfcf] cursor-pointer';
+                            item.className = 'rounded-[2px] border border-[var(--line-strong)] bg-white p-3.5 text-sm font-medium text-[#1e1b16] transition hover:border-[#1e1b16] hover:bg-[#e7dfcf] cursor-pointer';
                         });
-                        button.className = 'rounded-[2px] border border-[#1e1b16] bg-[#1e1b16] p-3 text-sm font-semibold text-[#f4efe5] transition cursor-pointer';
+                        button.className = 'rounded-[2px] border border-[#1e1b16] bg-[#1e1b16] p-3.5 text-sm font-semibold text-[#f4efe5] transition cursor-pointer';
                     };
                 }
                 slotsContainer.appendChild(button);

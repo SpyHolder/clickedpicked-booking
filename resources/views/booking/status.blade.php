@@ -133,7 +133,7 @@
                     <div class="t-row">
                         <span class="text-[#5c5549]">Tanggal &amp; Jam Sesi</span>
                         <strong class="font-medium text-[#1e1b16]">
-                            {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr((string) $firstDetail->jam_selesai, 0, 5) }} WIB
+                            {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr($firstDetail->effectiveBlockEnd(), 0, 5) }} WIB
                         </strong>
                     </div>
                     <div class="t-row">

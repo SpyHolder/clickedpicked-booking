@@ -114,7 +114,7 @@ class PerPersonStudioBookingTest extends TestCase
             ->assertOk()
             ->assertSee('30.000')
             ->assertSee('10:00')
-            ->assertSee('10:08');
+            ->assertSee('10:30');
 
         $this->get(route('booking.status', $booking->kode_booking))
             ->assertOk()
