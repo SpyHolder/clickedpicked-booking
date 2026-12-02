@@ -443,6 +443,58 @@ class GoogleDriveIntegrationTest extends TestCase
         $this->assertSame('RAW_PARENT_99', Setting::getValue('google_drive_raw_folder_id'));
     }
 
+    public function test_admin_can_save_edited_folder_id_in_settings_and_drive_uses_it(): void
+    {
+        config([
+            'services.google_drive.client_id' => 'client-id-123',
+            'services.google_drive.client_secret' => 'client-secret-xyz',
+            'services.google_drive.refresh_token' => '1//refresh-xyz',
+            'services.google_drive.folder_id' => 'ENV_EDITED_FALLBACK',
+        ]);
+
+        $this->actingAs($this->admin, 'admin')
+            ->patch(route('admin.settings.google-drive.edited-folder'), [
+                'google_drive_folder_id' => 'https://drive.google.com/drive/folders/EDITED_CUSTOM_77?usp=sharing',
+            ])
+            ->assertRedirect(route('admin.settings.edit'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('EDITED_CUSTOM_77', Setting::getValue('google_drive_folder_id'));
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.edited-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files?*' => Http::response([
+                'id' => 'edited-sub-77',
+                'webViewLink' => 'https://drive.google.com/drive/folders/edited-sub-77',
+            ], 200),
+            'https://www.googleapis.com/drive/v3/files/edited-sub-77/permissions?*' => Http::response(['id' => 'perm-anyone'], 200),
+        ]);
+
+        $editRequest = $this->createProcessingEditRequest('ED-SET7777');
+        $folder = app(DriveStorage::class)->ensureRequestFolder($editRequest);
+
+        $this->assertSame('edited-sub-77', $folder['folder_id']);
+        Http::assertSent(function (HttpClientRequest $req) {
+            return $req->method() === 'POST'
+                && str_contains($req->url(), 'www.googleapis.com/drive/v3/files?')
+                && ($req->data()['parents'] ?? null) === ['EDITED_CUSTOM_77'];
+        });
+
+        // Kosongkan pengaturan -> fallback ke .env
+        $this->actingAs($this->admin, 'admin')
+            ->patch(route('admin.settings.google-drive.edited-folder'), [
+                'google_drive_folder_id' => '',
+            ])
+            ->assertRedirect(route('admin.settings.edit'))
+            ->assertSessionHas('success');
+
+        $this->assertNull(Setting::where('key', 'google_drive_folder_id')->first());
+        $this->assertSame('ENV_EDITED_FALLBACK', app(DriveStorage::class)->getEditedFolderId());
+    }
+
     public function test_verifying_payment_creates_hierarchical_private_raw_folder_and_reuses_room_and_date_folders(): void
     {
         config([

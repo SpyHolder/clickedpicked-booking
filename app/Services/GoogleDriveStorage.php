@@ -167,7 +167,7 @@ class GoogleDriveStorage implements DriveStorage
             }
 
             $folderName = trim("{$fresh->kode_request} - {$fresh->nama_pelanggan}");
-            $parentId = trim((string) $this->config('folder_id'));
+            $parentId = $this->getEditedFolderId();
             $created = $this->createDriveFolder($folderName, $parentId, true);
 
             $fresh->update([
@@ -180,11 +180,24 @@ class GoogleDriveStorage implements DriveStorage
     }
 
     /**
+     * Ambil ID folder induk untuk hasil edit foto (dapat diatur dari Pengaturan atau .env).
+     */
+    public function getEditedFolderId(): string
+    {
+        return $this->resolveFolderSetting('google_drive_folder_id', 'folder_id');
+    }
+
+    /**
      * Ambil ID folder induk private untuk foto mentah studio.
      */
     public function getRawFolderId(): string
     {
-        return trim((string) (Setting::getValue('google_drive_raw_folder_id') ?: $this->config('raw_folder_id')));
+        return $this->resolveFolderSetting('google_drive_raw_folder_id', 'raw_folder_id');
+    }
+
+    private function resolveFolderSetting(string $settingKey, string $configKey): string
+    {
+        return trim((string) (Setting::getValue($settingKey) ?: $this->config($configKey)));
     }
 
     /**

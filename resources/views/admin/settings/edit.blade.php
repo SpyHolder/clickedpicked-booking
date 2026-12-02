@@ -53,20 +53,23 @@
         <div class="grid gap-4 md:grid-cols-2">
             <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">
                 <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Folder Induk Hasil Edit (Publik via Link)</p>
-                @if ($driveFolderId !== '')
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <code class="rounded bg-white px-2 py-1 text-xs font-mono text-[#172033] border border-slate-200 break-all">{{ $driveFolderId }}</code>
-                        <a href="https://drive.google.com/drive/folders/{{ $driveFolderId }}" target="_blank" rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1 text-xs font-bold text-[#7b2631] hover:underline">
-                            <i class="fa-solid fa-arrow-up-right-from-square text-[11px]" aria-hidden="true"></i>
-                            <span>Buka Folder</span>
-                        </a>
-                    </div>
-                    <p class="text-[11px] text-slate-500">Subfolder hasil edit dibuat dengan format <code>ED-XXXX - Nama Pelanggan</code> dan dibagikan ke WhatsApp.</p>
-                @else
-                    <p class="text-xs font-semibold text-slate-700">Belum disetel (subfolder akan dibuat di Root My Drive).</p>
-                    <p class="text-[11px] text-slate-500">Isi <code>GOOGLE_DRIVE_FOLDER_ID</code> di file <code>.env</code> untuk menaruh folder hasil edit di lokasi khusus.</p>
-                @endif
+                <form method="POST" action="{{ route('admin.settings.google-drive.edited-folder') }}" class="flex flex-wrap items-center gap-2">
+                    @csrf
+                    @method('PATCH')
+                    <input type="text" name="google_drive_folder_id" value="{{ old('google_drive_folder_id', $driveFolderId) }}"
+                        placeholder="Tempel ID atau link folder Drive Hasil Edit..."
+                        class="flex-1 min-w-[180px] rounded bg-white px-2.5 py-1.5 text-xs font-mono text-[#172033] border border-slate-300 focus:border-[#7b2631] focus:outline-none">
+                    <button type="submit"
+                        class="shrink-0 rounded-md bg-[#172033] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7b2631] cursor-pointer">
+                        Simpan
+                    </button>
+                </form>
+                <p class="text-[11px] text-slate-500">
+                    Subfolder hasil edit dibuat dengan format <code>ED-XXXX - Nama Pelanggan</code> dan dibagikan ke WhatsApp (kosongkan untuk fallback <code>.env</code>).
+                    @if ($driveFolderId !== '')
+                        <a href="https://drive.google.com/drive/folders/{{ $driveFolderId }}" target="_blank" rel="noopener noreferrer" class="ml-1 font-bold text-[#7b2631] hover:underline">Buka Folder Hasil Edit</a>
+                    @endif
+                </p>
             </div>
 
             <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">

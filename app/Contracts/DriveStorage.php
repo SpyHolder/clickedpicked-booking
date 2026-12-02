@@ -13,6 +13,11 @@ interface DriveStorage
     public function isConfigured(): bool;
 
     /**
+     * Ambil ID folder induk untuk hasil edit foto.
+     */
+    public function getEditedFolderId(): string;
+
+    /**
      * Ambil ID folder induk private untuk seluruh foto mentah studio.
      */
     public function getRawFolderId(): string;
