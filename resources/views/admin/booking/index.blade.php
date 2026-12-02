@@ -16,7 +16,6 @@
 <div class="flex flex-wrap items-center justify-between gap-4">
     <div>
         <h1 class="text-2xl font-black tracking-tight text-[#172033]">Kelola Booking Studio</h1>
-        <p class="mt-0.5 text-xs text-slate-500">Daftar reservasi jadwal studio dan verifikasi bukti pembayaran pelanggan.</p>
     </div>
 </div>
 
@@ -27,7 +26,7 @@
     <div class="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 pt-2">
         @foreach ($statusTabs as $key => $label)
             <a href="{{ route('admin.booking.index', array_filter(array_merge($filters, ['status' => $key]), fn ($v) => $v !== null && $v !== '')) }}"
-                class="whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs font-bold transition
+                class="whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs font-bold transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]
                 {{ $activeStatus === $key
                     ? 'border-[#172033] text-[#172033]'
                     : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800' }}">
@@ -41,7 +40,7 @@
         class="flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-slate-50/80 p-3">
         <input type="hidden" name="status" value="{{ $activeStatus }}">
 
-        <div class="min-w-[220px] flex-1">
+        <div class="w-full sm:w-auto sm:flex-1 min-w-0">
             <input type="text" name="q" value="{{ $filters['q'] ?? '' }}"
                 aria-label="Cari kode booking, nama, atau nomor HP"
                 class="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs text-[#172033] placeholder:text-slate-400 focus:border-[#172033] focus:outline-none"

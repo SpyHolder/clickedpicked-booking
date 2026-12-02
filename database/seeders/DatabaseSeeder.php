@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Admin;
+use App\Models\Branch;
 use App\Models\Frame;
 use App\Models\Room;
 use App\Models\Setting;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\Hash;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed: admin pertama, cabang Merdeka (3 Photo Booth — Walk-In Only) &
+     * Seed: admin pertama, data cabang studio, cabang Merdeka (3 Photo Booth — Walk-In Only) &
      * cabang Batu Lima (Room 1 & 4 Photo Booth Walk-In, Room 2 & 3 Photo Studio — Bisa Booking & Pilih Frame),
      * katalog frame beserta gambar contoh template foto, dan pengaturan dasar.
      */
@@ -28,6 +29,16 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
             ]
         );
+
+        // ==========================================
+        // CABANG STUDIO RESMI (Batu 5 & Jalan Merdeka)
+        // ==========================================
+        foreach (Branch::defaultSeedRows() as $branchRow) {
+            Branch::updateOrCreate(
+                ['kode_cabang' => $branchRow['kode_cabang']],
+                $branchRow
+            );
+        }
 
         // ==========================================
         // CABANG BATU 5 — PHOTO STUDIO (BISA DI-BOOKING ONLINE & PILIH FRAME)

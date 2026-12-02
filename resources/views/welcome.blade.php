@@ -6,7 +6,7 @@
     try {
         if (\Illuminate\Support\Facades\Schema::hasTable('rooms')) {
             $rooms = \App\Models\Room::where('status', 'aktif')
-                ->with(['images'])
+                ->with(['images', 'branch'])
                 ->orderBy('cabang')
                 ->orderBy('nama_room')
                 ->get();
@@ -15,8 +15,8 @@
         $rooms = collect();
     }
 
-    $batuRooms = $rooms->filter(fn ($r) => $r->cabang === 'batu_lima' || str_contains(strtolower((string) $r->cabang), 'batu'))->values();
-    $merdekaRooms = $rooms->filter(fn ($r) => $r->cabang === 'jalan_merdeka' || str_contains(strtolower((string) $r->cabang), 'merdeka'))->values();
+    $branches = \App\Models\Branch::activeDisplayList();
+    $primaryBranch = $branches->first();
 
     $standInPhotos = [
         ['src' => 'assets/img/photo-f39702528-1280.jpg', 'alt' => 'Ruang studio foto mandiri dengan lampu softbox'],
@@ -38,30 +38,23 @@
 
             {{-- LEFT (Cols 1-7): Brand Voice, Heading, CTAs & Micro-facts --}}
             <div class="lg:col-span-7">
-                {{-- Floating Sparkle Badge --}}
-                <div class="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1 text-xs font-semibold text-[#181715] shadow-2xs">
-                    <span class="floating-star text-[#d94b38] text-sm leading-none">✦</span>
-                    <span>Your private photobooth &amp; studio in Tanjungpinang</span>
-                    <span class="floating-star-rev text-[#d94b38] text-sm leading-none">✦</span>
+                {{-- Location Pill Badge --}}
+                <div class="enter-item enter-item-1 group inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#181715] shadow-2xs">
+                    <span class="floating-star text-[#d94b38] text-sm leading-none" aria-hidden="true">✦</span>
+                    <span>Self-Photo Studio &amp; Photobooth · Tanjungpinang</span>
                 </div>
 
-                <h1 id="hero-title" class="t-h1 mt-4">
+                <h1 id="hero-title" class="enter-item enter-item-1 t-h1 mt-4">
                     Bebas berekspresi.<br>
                     <span class="text-[#d94b38]">No awkward poses,</span> just good vibes.
                 </h1>
 
-                <p class="t-body mt-4 max-w-xl text-[#6b6255]">
-                    Self-photo studio &amp; authentic photobooth mandiri tanpa operator. Ambil wireless clicker, atur pose sesukamu bareng bestie or solo, dan bawa pulang cetak photostrip + puluhan file resolusi tinggi di Google Drive.
-                </p>
-
-                {{-- Playful Handwritten Note --}}
-                <p class="font-hand text-xl text-[#d94b38] mt-2.5 font-bold">
-                    <i class="fa-solid fa-arrow-turn-down text-xs mr-1 text-[#d94b38]" aria-hidden="true"></i>
-                    kamu yang pegang remote sendiri, full private tanpa dilihat orang!
+                <p class="enter-item enter-item-2 t-body mt-4 max-w-xl text-[#6b6255]">
+                    Ruang foto privat tanpa operator. Pegang wireless clicker sendiri, pose sesukamu, dan bawa pulang cetak photostrip serta file resolusi tinggi via Google Drive.
                 </p>
 
                 {{-- CTAs --}}
-                <div class="mt-7 flex flex-wrap items-center gap-3.5">
+                <div class="enter-item enter-item-2 mt-7 flex flex-wrap items-center gap-3.5">
                     <a href="{{ route('booking.wizard') }}" class="t-btn t-btn-primary">
                         <span>Pesan Studio Batu 5</span>
                         <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
@@ -73,7 +66,7 @@
                 </div>
 
                 {{-- Micro-facts / Trust Pills --}}
-                <div class="mt-8 flex flex-wrap items-center gap-2.5 pt-4 border-t border-[var(--line)] text-xs text-[#6b6255]">
+                <div class="enter-item enter-item-3 mt-8 flex flex-wrap items-center gap-2.5 pt-4 border-t border-[var(--line)] text-xs text-[#6b6255]">
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-[#f3ede1] px-3 py-1 font-medium text-[#181715]">
                         <i class="fa-solid fa-cloud-arrow-down text-[11px] text-[#d94b38]" aria-hidden="true"></i>
                         ~80 File di Google Drive
@@ -90,24 +83,21 @@
             </div>
 
             {{-- RIGHT (Cols 8-12): DUO PHOTOSTRIP STACK (AUTHENTIC STUDIO TABLETOP SPREAD) --}}
-            <div class="lg:col-span-5 flex justify-center items-center">
-                <div class="relative w-full max-w-[360px] sm:max-w-[400px]">
-
-                    {{-- Floating Decorative Star Doodles --}}
-                    <span class="floating-star absolute -top-4 -left-3 text-2xl text-[#d94b38] select-none pointer-events-none">✦</span>
-                    <span class="floating-star-rev absolute -bottom-3 -right-3 text-xl text-[#d94b38] select-none pointer-events-none">✧</span>
-
-                    {{-- Mini Playful Sticky Note Badge --}}
-                    <div class="absolute -top-3 right-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#f4ede3] border border-[#d8cfc0] px-3 py-1 text-[11px] font-bold text-[#7b2631] shadow-2xs rotate-2">
-                        <i class="fa-solid fa-camera text-[10px]" aria-hidden="true"></i>
-                        <span>Double Print · 2 Lembar</span>
+            <div class="enter-visual lg:col-span-5 flex flex-col items-center">
+                <div class="relative w-full max-w-[360px] sm:max-w-[410px]">
+                    {{-- Non-overlapping Accent Tag --}}
+                    <div class="mb-2 flex justify-center sm:justify-end">
+                        <div class="inline-flex items-center gap-1.5 rounded-full bg-[#f4ede3] border border-[#d8cfc0] px-3 py-1 text-[11px] font-bold text-[#7b2631] shadow-2xs">
+                            <i class="fa-solid fa-camera text-[10px]" aria-hidden="true"></i>
+                            <span>Double Print · 2 Lembar Strip</span>
+                        </div>
                     </div>
 
                     {{-- Photostrip Stack Container --}}
                     <div class="photostrip-stack" aria-label="Contoh hasil cetak photostrip studio">
 
                         {{-- BACK PHOTOSTRIP (Strip 2 - Peeking at +5deg) --}}
-                        <div class="strip-back w-[160px] sm:w-[185px] bg-[#faf6ee] text-[#2b2723] p-2.5 sm:p-3 rounded-sm shadow-md border border-[#e4dcce]"
+                        <div class="strip-back w-[156px] sm:w-[180px] bg-[#faf6ee] text-[#2b2723] p-2.5 sm:p-3 rounded-sm shadow-md border border-[#e4dcce]"
                              tabindex="0"
                              role="region"
                              aria-label="Photostrip Arsip Studio">
@@ -142,7 +132,7 @@
                         </div>
 
                         {{-- FRONT PHOTOSTRIP (Strip 1 - Primary at -4deg) --}}
-                        <div class="strip-front w-[170px] sm:w-[195px] bg-white text-[#2b2723] p-2.5 sm:p-3 rounded-sm shadow-xl border border-slate-200"
+                        <div class="strip-front w-[166px] sm:w-[190px] bg-white text-[#2b2723] p-2.5 sm:p-3 rounded-sm shadow-xl border border-slate-200"
                              tabindex="0"
                              role="region"
                              aria-label="Photostrip Utama Studio">
@@ -180,12 +170,6 @@
                         </div>
 
                     </div>
-
-                    {{-- Subtle hint under the stack --}}
-                    <p class="text-center font-hand text-base text-[#6b635b] -mt-2">
-                        <span class="text-[#7b2631] font-bold">tap atau hover</span> untuk intip lembaran strip foto!
-                    </p>
-
                 </div>
             </div>
 
@@ -210,107 +194,92 @@
             </div>
         </div>
 
-        {{-- 6/6 Split Comparison --}}
+        {{-- Dynamic Branch Cards --}}
         <div class="mt-10 sm:mt-12 grid gap-8 lg:grid-cols-12 items-stretch">
-
-            {{-- CABANG 1: BATU 5 ATAS (Photo Studio — Wajib Booking Online) --}}
-            <div class="lg:col-span-6 rounded-3xl border border-[var(--line-strong)] bg-white p-7 sm:p-9 flex flex-col justify-between shadow-xs transition hover:shadow-md">
-                <div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--line)]">
-                        <span class="t-label font-bold text-[#2b2723]">Cabang 1 · Jl. Merdeka, Batu 5 Atas</span>
-                        <span class="status-badge bg-[#7b2631] text-white">
-                            <i class="fa-solid fa-calendar-check text-[10px]" aria-hidden="true"></i>
-                            <span>Bisa Booking Online</span>
-                        </span>
-                    </div>
-
-                    <h3 class="t-h2 mt-5 text-[#181715]">Cabang Batu 5</h3>
-                    <p class="mt-2 t-body text-[#6b6255]">
-                        Sesi <strong>Photo Studio</strong> privat dengan lighting terkalibrasi + <strong>Photo Booth</strong> walk-in. Pas banget buat wisuda, couple, besties, or family.
-                    </p>
-
-                    {{-- Ruled Rows --}}
-                    <div class="t-rows mt-6 tabular-nums">
-                        <div class="t-row">
-                            <span class="font-medium text-[#181715]">Room 2 &amp; Room 3 (Photo Studio)</span>
-                            <span class="font-bold text-[#d94b38]">Wajib Booking Online</span>
+            @foreach ($branches as $idx => $branch)
+                @php
+                    $branchRooms = $rooms->filter(fn ($r) => (int) $r->id_branch === (int) $branch->id_branch || $r->cabang === $branch->kode_cabang)->values();
+                    $studioList = $branchRooms->filter(fn ($r) => !$r->isPhotoBooth())->values();
+                    $boothList = $branchRooms->filter(fn ($r) => $r->isPhotoBooth())->values();
+                    $isPrimaryStyle = $idx % 2 === 0;
+                    $maxCapacity = $branchRooms->max('kapasitas') ?: ($branch->bisa_booking ? 10 : 5);
+                    $hasBookable = $branch->bisa_booking || $studioList->isNotEmpty();
+                @endphp
+                <div class="lg:col-span-6 rounded-3xl border {{ $isPrimaryStyle ? 'border-[var(--line-strong)] bg-white shadow-xs' : 'border-[var(--line)] bg-[#f3ede1]' }} p-7 sm:p-9 flex flex-col justify-between transition hover:shadow-md">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--line)]">
+                            <span class="t-label font-bold text-[#2b2723]">Cabang {{ $idx + 1 }} · {{ $branch->alamat }}</span>
+                            @if ($hasBookable)
+                                <span class="status-badge bg-[#7b2631] text-white">
+                                    <i class="fa-solid fa-calendar-check text-[10px]" aria-hidden="true"></i>
+                                    <span>Bisa Booking Online</span>
+                                </span>
+                            @else
+                                <span class="status-badge border border-[#7b2631]/30 bg-white text-[#7b2631]">
+                                    <i class="fa-solid fa-person-walking text-[10px]" aria-hidden="true"></i>
+                                    <span>Khusus Walk-In</span>
+                                </span>
+                            @endif
                         </div>
-                        <div class="t-row">
-                            <span class="font-medium text-[#181715]">Room 1 &amp; Room 4 (Photo Booth)</span>
-                            <span class="text-[#6b6255]">Langsung Datang (Walk-In)</span>
-                        </div>
-                        <div class="t-row">
-                            <span class="text-[#6b6255]">Kapasitas Studio</span>
-                            <span class="font-medium text-[#181715]">Hingga 10 orang</span>
-                        </div>
-                        <div class="t-row">
-                            <span class="text-[#6b6255]">File Digital &amp; Cetak Frame</span>
-                            <span class="font-medium text-[#181715]">~80 file Drive + Pilihan Frame</span>
-                        </div>
-                    </div>
-                </div>
 
-                <div class="mt-8 pt-4 flex flex-wrap items-center justify-between gap-4">
-                    <a href="{{ route('booking.wizard') }}" class="t-btn t-btn-primary w-full sm:w-auto">
-                        <span>Pesan Studio Batu 5</span>
-                        <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
-                    </a>
-                    <button type="button" onclick="filterCabang('batu_lima')" class="t-link text-sm cursor-pointer bg-transparent border-0">
-                        <span>Lihat ruangan Batu 5 ({{ $batuRooms->count() }})</span>
-                        <i class="fa-solid fa-arrow-down text-xs m-arrow" aria-hidden="true"></i>
-                    </button>
-                </div>
-            </div>
+                        <h3 class="t-h2 mt-5 text-[#181715]">Cabang {{ $branch->nama_cabang }}</h3>
+                        <p class="mt-2 t-body text-[#6b6255]">
+                            {{ $branch->deskripsi }}
+                        </p>
 
-            {{-- CABANG 2: JALAN MERDEKA (Korean Photobooth — Just Walk In) --}}
-            <div class="lg:col-span-6 rounded-3xl border border-[var(--line)] bg-[#f3ede1] p-7 sm:p-9 flex flex-col justify-between transition hover:shadow-md">
-                <div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--line)]">
-                        <span class="t-label font-bold text-[#2b2723]">Cabang 2 · Jl. Merdeka, Kota Lama</span>
-                        <span class="status-badge border border-[#7b2631]/30 bg-white text-[#7b2631]">
-                            <i class="fa-solid fa-person-walking text-[10px]" aria-hidden="true"></i>
-                            <span>Khusus Walk-In</span>
-                        </span>
-                    </div>
-
-                    <h3 class="t-h2 mt-5 text-[#181715]">Cabang Jalan Merdeka</h3>
-                    <p class="mt-2 t-body text-[#6b6255]">
-                        Pusat <strong>Korean Photobooth Mandiri</strong>. Lagi nongkrong sore di Kota Lama? Mampir langsung tanpa reservasi. Masuk booth, tap layar PC, and grab your physical strip!
-                    </p>
-
-                    {{-- Ruled Rows --}}
-                    <div class="t-rows mt-6 tabular-nums">
-                        <div class="t-row">
-                            <span class="font-medium text-[#181715]">Room 1, Room 2 &amp; Room 3</span>
-                            <span class="font-bold text-[#181715]">3 Photo Booth Mandiri</span>
-                        </div>
-                        <div class="t-row">
-                            <span class="text-[#6b6255]">Sistem Masuk</span>
-                            <span class="font-medium text-[#181715]">Langsung datang (Tanpa Booking)</span>
-                        </div>
-                        <div class="t-row">
-                            <span class="text-[#6b6255]">Kapasitas per Booth</span>
-                            <span class="font-medium text-[#181715]">1 – 5 orang</span>
-                        </div>
-                        <div class="t-row">
-                            <span class="text-[#6b6255]">Pilihan Frame di Komputer</span>
-                            <span class="font-medium text-[#181715]">Langsung di layar PC booth</span>
+                        {{-- Ruled Rows --}}
+                        <div class="t-rows mt-6 tabular-nums">
+                            @if ($studioList->isNotEmpty())
+                                <div class="t-row">
+                                    <span class="font-medium text-[#181715]">{{ $studioList->pluck('nama_room')->implode(' & ') }} (Photo Studio)</span>
+                                    <span class="font-bold text-[#d94b38]">Wajib Booking Online</span>
+                                </div>
+                            @endif
+                            @if ($boothList->isNotEmpty())
+                                <div class="t-row">
+                                    <span class="font-medium text-[#181715]">{{ $boothList->pluck('nama_room')->implode(', ') }} (Photo Booth)</span>
+                                    <span class="text-[#6b6255]">Langsung Datang (Walk-In)</span>
+                                </div>
+                            @elseif (!$hasBookable)
+                                <div class="t-row">
+                                    <span class="font-medium text-[#181715]">Sistem Kunjungan</span>
+                                    <span class="font-bold text-[#181715]">Photo Booth Mandiri · Walk-In</span>
+                                </div>
+                            @endif
+                            <div class="t-row">
+                                <span class="text-[#6b6255]">Jam Operasional</span>
+                                <span class="font-medium text-[#181715] text-right">{{ $branch->compactHoursSummary() }}</span>
+                            </div>
+                            <div class="t-row">
+                                <span class="text-[#6b6255]">Kapasitas Maksimal</span>
+                                <span class="font-medium text-[#181715]">Hingga {{ $maxCapacity }} orang</span>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div class="mt-8 pt-4 flex flex-wrap items-center justify-between gap-4">
-                    <button type="button" onclick="filterCabang('jalan_merdeka')" class="t-btn t-btn-secondary w-full sm:w-auto">
-                        <span>Lihat Booth Merdeka ({{ $merdekaRooms->count() }})</span>
-                        <i class="fa-solid fa-arrow-down text-xs m-arrow" aria-hidden="true"></i>
-                    </button>
-                    <a href="{{ route('studio.index') }}" class="t-link text-sm">
-                        <span>Buka katalog lengkap</span>
-                        <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
-                    </a>
+                    <div class="mt-8 pt-4 flex flex-wrap items-center justify-between gap-4">
+                        @if ($hasBookable)
+                            <a href="{{ route('booking.wizard') }}" class="t-btn t-btn-primary w-full sm:w-auto">
+                                <span>Pesan Studio {{ $branch->nama_cabang }}</span>
+                                <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
+                            </a>
+                            <button type="button" onclick="filterCabang('{{ $branch->kode_cabang }}')" class="t-link text-sm cursor-pointer bg-transparent border-0">
+                                <span>Lihat ruangan {{ $branch->nama_cabang }} ({{ $branchRooms->count() }})</span>
+                                <i class="fa-solid fa-arrow-down text-xs m-arrow" aria-hidden="true"></i>
+                            </button>
+                        @else
+                            <button type="button" onclick="filterCabang('{{ $branch->kode_cabang }}')" class="t-btn t-btn-secondary w-full sm:w-auto">
+                                <span>Lihat Booth {{ $branch->nama_cabang }} ({{ $branchRooms->count() }})</span>
+                                <i class="fa-solid fa-arrow-down text-xs m-arrow" aria-hidden="true"></i>
+                            </button>
+                            <a href="{{ route('studio.index') }}" class="t-link text-sm">
+                                <span>Buka katalog lengkap</span>
+                                <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
+                            </a>
+                        @endif
+                    </div>
                 </div>
-            </div>
-
+            @endforeach
         </div>
     </div>
 </section>
@@ -325,26 +294,26 @@
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-[var(--line)]">
             <div>
                 <span class="text-xs font-mono uppercase tracking-wider text-[#d94b38] font-semibold">✦ KATALOG ROOM &amp; BOOTH ✦</span>
-                <h2 class="t-h2 mt-1">Pilih spot favoritmu di Batu 5 atau Merdeka.</h2>
+                <h2 class="t-h2 mt-1">Pilih spot favoritmu di tiap cabang.</h2>
             </div>
 
             {{-- Branch Filter Tabs --}}
-            <div class="inline-flex rounded-full border border-[var(--line-strong)] bg-white p-1 self-start md:self-auto" role="group" aria-label="Filter Cabang">
+            <div class="inline-flex flex-wrap gap-1 rounded-full border border-[var(--line-strong)] bg-white p-1 self-start md:self-auto" role="group" aria-label="Filter Cabang">
                 <button type="button" data-filter-btn="all"
                     onclick="filterCabang('all')"
                     class="filter-tab-btn px-4 py-1.5 text-xs font-semibold rounded-full transition cursor-pointer bg-[#7b2631] text-white">
                     Semua ({{ $rooms->count() }})
                 </button>
-                <button type="button" data-filter-btn="batu_lima"
-                    onclick="filterCabang('batu_lima')"
-                    class="filter-tab-btn px-4 py-1.5 text-xs font-medium rounded-full transition cursor-pointer text-[#6b6255] hover:text-[#181715]">
-                    Batu 5 ({{ $batuRooms->count() }})
-                </button>
-                <button type="button" data-filter-btn="jalan_merdeka"
-                    onclick="filterCabang('jalan_merdeka')"
-                    class="filter-tab-btn px-4 py-1.5 text-xs font-medium rounded-full transition cursor-pointer text-[#6b6255] hover:text-[#181715]">
-                    Jalan Merdeka ({{ $merdekaRooms->count() }})
-                </button>
+                @foreach ($branches as $bItem)
+                    @php
+                        $bCount = $rooms->filter(fn ($r) => (int) $r->id_branch === (int) $bItem->id_branch || $r->cabang === $bItem->kode_cabang)->count();
+                    @endphp
+                    <button type="button" data-filter-btn="{{ $bItem->kode_cabang }}"
+                        onclick="filterCabang('{{ $bItem->kode_cabang }}')"
+                        class="filter-tab-btn px-4 py-1.5 text-xs font-medium rounded-full transition cursor-pointer text-[#6b6255] hover:text-[#181715]">
+                        {{ $bItem->nama_cabang }} ({{ $bCount }})
+                    </button>
+                @endforeach
             </div>
         </div>
 
@@ -380,7 +349,7 @@
 
                         {{-- Details --}}
                         <div class="pt-4 px-2 pb-2">
-                            <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="t-label text-[#d94b38]">
                                     {{ $room->cabang_label }} · {{ $room->jenis_room_label }}
                                 </span>
@@ -389,7 +358,7 @@
                                 </span>
                             </div>
 
-                            <h3 class="t-h3 mt-2">
+                            <h3 class="t-h3 mt-2.5">
                                 <a href="{{ $targetUrl }}" class="hover:text-[#d94b38] transition-colors">
                                     {{ $room->cabang_label }} — {{ $room->nama_room }}
                                 </a>
@@ -507,10 +476,10 @@
                         <span class="font-mono text-xs text-[#6b6255]">EST. 2024 · TANJUNGPINANG</span>
                     </div>
 
-                    {{-- Overlapping Photostrip Layout --}}
-                    <div class="mt-6 flex justify-center gap-4">
+                    {{-- Responsive Collage Grid (Never overflows 320px/390px cards) --}}
+                    <div class="mt-6 grid grid-cols-2 gap-3 sm:gap-5 max-w-[330px] mx-auto place-items-center py-2">
                         {{-- Strip 1 --}}
-                        <div class="photostrip-card w-[150px] bg-white p-2.5 rounded-sm shadow-md" style="--strip-rot: -3deg;">
+                        <div class="photostrip-card w-full max-w-[144px] bg-white p-2 sm:p-2.5 rounded-sm shadow-md" style="--strip-rot: -2.5deg;">
                             <div class="washi-tape"></div>
                             <div class="space-y-1.5 pt-1">
                                 <div class="aspect-square w-full bg-slate-100 overflow-hidden">
@@ -524,7 +493,7 @@
                         </div>
 
                         {{-- Strip 2 --}}
-                        <div class="photostrip-card w-[150px] bg-white p-2.5 rounded-sm shadow-md" style="--strip-rot: 3deg;">
+                        <div class="photostrip-card w-full max-w-[144px] bg-white p-2 sm:p-2.5 rounded-sm shadow-md" style="--strip-rot: 2.5deg;">
                             <div class="washi-tape"></div>
                             <div class="space-y-1.5 pt-1">
                                 <div class="aspect-square w-full bg-slate-100 overflow-hidden">
@@ -537,10 +506,6 @@
                             <p class="font-mono text-[8px] text-center text-slate-400 mt-2">BATU 5 &amp; MERDEKA</p>
                         </div>
                     </div>
-
-                    <p class="font-hand text-center text-lg text-[#d94b38] font-bold mt-6">
-                        ✦ collect your memories, frame by frame ✦
-                    </p>
                 </div>
             </div>
 
@@ -559,89 +524,82 @@
                     <i class="fa-solid fa-map-location-dot text-xs" aria-hidden="true"></i>
                     <span>Lokasi &amp; Arah Peta</span>
                 </div>
-                <h2 class="t-h2 mt-1">Kunjungi dua cabang Clicked Picked Studios.</h2>
-                <p class="mt-2 t-body text-[#6b6255]">
-                    Gunakan peta interaktif di bawah ini untuk melihat rute langsung ke cabang <strong>Batu 5</strong> maupun <strong>Jalan Merdeka</strong>.
-                </p>
+                <h2 class="t-h2 mt-1">Kunjungi cabang Clicked Picked Studios.</h2>
             </div>
             <div class="text-xs text-[#6b6255] font-mono tabular-nums">
                 <i class="fa-solid fa-clock mr-1 text-[#7b2631]" aria-hidden="true"></i>
-                Sen–Kam 13.00–22.00 · Jum–Min 11.00–22.00 WIB
+                {{ $primaryBranch ? $primaryBranch->compactHoursSummary() : 'Sen–Kam 13.00–22.00 · Jum–Min 11.00–22.00 WIB' }}
             </div>
         </div>
 
         <div class="mt-10 grid gap-8 lg:grid-cols-12 items-stretch">
-            {{-- Peta Cabang 1: Clicked Picked Studios (Batu 5) --}}
-            <div class="lg:col-span-6 rounded-3xl border border-[var(--line-strong)] bg-white p-5 sm:p-7 flex flex-col justify-between shadow-xs">
-                <div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--line)]">
-                        <div>
-                            <span class="t-label font-bold text-[#7b2631]">Cabang 1 · Jl. Merdeka, Batu 5 Atas</span>
-                            <h3 class="t-h3 mt-1 text-[#181715]">Clicked Picked Studios</h3>
+            @foreach ($branches as $idx => $branch)
+                @php
+                    $isPrimaryStyle = $idx % 2 === 0;
+                    $branchRooms = $rooms->filter(fn ($r) => (int) $r->id_branch === (int) $branch->id_branch || $r->cabang === $branch->kode_cabang);
+                    $hasBookable = $branch->bisa_booking || $branchRooms->contains(fn ($r) => !$r->isPhotoBooth());
+                @endphp
+                <div class="lg:col-span-6 rounded-3xl border {{ $isPrimaryStyle ? 'border-[var(--line-strong)] bg-white shadow-xs' : 'border-[var(--line)] bg-[#f3ede1]' }} p-5 sm:p-7 flex flex-col justify-between">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--line)]">
+                            <div>
+                                <span class="t-label font-bold {{ $isPrimaryStyle ? 'text-[#7b2631]' : 'text-[#2b2723]' }}">Cabang {{ $idx + 1 }} · {{ $branch->alamat }}</span>
+                                <h3 class="t-h3 mt-1 text-[#181715]">{{ $branch->nama_studio }}</h3>
+                            </div>
+                            <span class="status-badge {{ $hasBookable ? 'bg-[#7b2631] text-white' : 'border border-[#7b2631]/30 bg-white text-[#7b2631]' }}">
+                                {{ $hasBookable ? 'Photo Studio & Booth' : 'Khusus Walk-In Booth' }}
+                            </span>
                         </div>
-                        <span class="status-badge bg-[#7b2631] text-white">
-                            Photo Studio &amp; Booth
-                        </span>
-                    </div>
 
-                    <div class="mt-5 h-[320px] sm:h-[360px] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-slate-100">
-                        <iframe
-                            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d63828.67766026219!2d104.37585773125004!3d0.9303469000000186!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31d9736737b26eb3%3A0x41c6c8966b6a3f0e!2sClicked%20Picked%20Studios!5e0!3m2!1sid!2sid!4v1796204068287!5m2!1sid!2sid"
-                            class="h-full w-full border-0"
-                            title="Peta Lokasi Clicked Picked Studios (Cabang Batu 5)"
-                            allowfullscreen=""
-                            loading="lazy"
-                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
-                    </div>
-                </div>
-
-                <div class="mt-5 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <span class="text-[#6b6255]">
-                        <i class="fa-solid fa-location-dot mr-1.5 text-[#7b2631]" aria-hidden="true"></i>
-                        Batu 5 Atas · Tanjungpinang
-                    </span>
-                    <a href="{{ route('booking.wizard') }}" class="t-link font-semibold text-[#7b2631]">
-                        <span>Booking Studio Batu 5</span>
-                        <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
-                    </a>
-                </div>
-            </div>
-
-            {{-- Peta Cabang 2: Clicked Picked Studios 2 (Jalan Merdeka) --}}
-            <div class="lg:col-span-6 rounded-3xl border border-[var(--line)] bg-[#f3ede1] p-5 sm:p-7 flex flex-col justify-between">
-                <div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--line)]">
-                        <div>
-                            <span class="t-label font-bold text-[#2b2723]">Cabang 2 · Jl. Merdeka, Kota Lama</span>
-                            <h3 class="t-h3 mt-1 text-[#181715]">Clicked Picked Studios 2</h3>
+                        <div class="mt-5 h-[320px] sm:h-[360px] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-slate-100">
+                            @if ($branch->google_maps_embed_url)
+                                <iframe
+                                    src="{{ $branch->google_maps_embed_url }}"
+                                    class="h-full w-full border-0"
+                                    title="Peta Lokasi {{ $branch->nama_studio }} (Cabang {{ $branch->nama_cabang }})"
+                                    allowfullscreen=""
+                                    loading="lazy"
+                                    referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                            @else
+                                <div class="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center text-[#6b6255]">
+                                    <i class="fa-solid fa-map-location-dot text-3xl text-[#7b2631]" aria-hidden="true"></i>
+                                    <p class="text-sm font-semibold text-[#181715]">{{ $branch->nama_studio }} — {{ $branch->alamat }}</p>
+                                    @if ($branch->google_maps_url)
+                                        <a href="{{ $branch->google_maps_url }}" target="_blank" rel="noopener noreferrer" class="t-btn t-btn-secondary text-xs">
+                                            Buka Google Maps
+                                        </a>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
-                        <span class="status-badge border border-[#7b2631]/30 bg-white text-[#7b2631]">
-                            Khusus Walk-In Booth
+                    </div>
+
+                    <div class="mt-5 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <span class="text-[#6b6255]">
+                            <i class="fa-solid fa-location-dot mr-1.5 text-[#7b2631]" aria-hidden="true"></i>
+                            {{ $branch->nama_cabang }} · {{ $branch->kota ?: 'Tanjungpinang' }}
                         </span>
-                    </div>
-
-                    <div class="mt-5 h-[320px] sm:h-[360px] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-slate-100">
-                        <iframe
-                            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d63828.67766026219!2d104.37585773125004!3d0.9303469000000186!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31d96ddd1f3cd587%3A0xabf21ff3cbd270ad!2sClicked%20Picked%20Studios%202!5e0!3m2!1sid!2sid!4v1796204079468!5m2!1sid!2sid"
-                            class="h-full w-full border-0"
-                            title="Peta Lokasi Clicked Picked Studios 2 (Cabang Jalan Merdeka)"
-                            allowfullscreen=""
-                            loading="lazy"
-                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                        <div class="flex flex-wrap items-center gap-4">
+                            <a href="{{ $branch->resolvedMapsUrl() }}" target="_blank" rel="noopener noreferrer"
+                                class="t-link font-semibold text-[#181715]">
+                                <span>Buka di Google Maps</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px] m-arrow" aria-hidden="true"></i>
+                            </a>
+                            @if ($hasBookable)
+                                <a href="{{ route('booking.wizard') }}" class="t-link font-semibold text-[#7b2631]">
+                                    <span>Booking Studio {{ $branch->nama_cabang }}</span>
+                                    <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
+                                </a>
+                            @else
+                                <a href="{{ route('studio.index') }}" class="t-link font-semibold text-[#7b2631]">
+                                    <span>Lihat Photo Booth {{ $branch->nama_cabang }}</span>
+                                    <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
+                                </a>
+                            @endif
+                        </div>
                     </div>
                 </div>
-
-                <div class="mt-5 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <span class="text-[#6b6255]">
-                        <i class="fa-solid fa-location-dot mr-1.5 text-[#7b2631]" aria-hidden="true"></i>
-                        Jalan Merdeka · Tanjungpinang
-                    </span>
-                    <a href="{{ route('studio.index') }}" class="t-link font-semibold text-[#181715]">
-                        <span>Lihat Photo Booth Merdeka</span>
-                        <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
-                    </a>
-                </div>
-            </div>
+            @endforeach
         </div>
     </div>
 </section>
@@ -665,15 +623,18 @@ function filterCabang(cabang) {
     cards.forEach(card => {
         const roomCabang = card.getAttribute('data-room-cabang');
         if (cabang === 'all' || roomCabang === cabang) {
-            card.classList.remove('hidden');
+            card.classList.remove('hidden', 'panel-reveal');
+            void card.offsetWidth;
+            card.classList.add('panel-reveal');
         } else {
             card.classList.add('hidden');
+            card.classList.remove('panel-reveal');
         }
     });
 
     const targetSection = document.getElementById('katalog-ruangan');
     if (targetSection && window.scrollY < targetSection.offsetTop - 220) {
-        targetSection.scrollIntoView({ behavior: 'smooth' });
+        targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 }
 </script>

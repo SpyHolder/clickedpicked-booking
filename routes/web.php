@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AdminBranchController;
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminFrameController;
 use App\Http\Controllers\AdminSettingController;
 use App\Http\Controllers\AuthController;
@@ -61,9 +63,7 @@ Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.log
 Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.')->group(function () {
 
     // Dashboard
-    Route::get('/', function () {
-        return view('admin.dashboard');
-    })->name('dashboard');
+    Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
 
     // Studio management — tanpa hapus (PRD 8.2)
     Route::get('/studio', [RoomController::class, 'adminIndex'])->name('studio.index');
@@ -89,6 +89,12 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::patch('/pengaturan/google-drive/edited-folder', [AdminSettingController::class, 'updateEditedFolder'])->name('settings.google-drive.edited-folder');
     Route::patch('/pengaturan/google-drive/raw-folder', [AdminSettingController::class, 'updateRawFolder'])->name('settings.google-drive.raw-folder');
     Route::delete('/pengaturan/google-drive', [AdminSettingController::class, 'disconnectGoogleDrive'])->name('settings.google-drive.disconnect');
+
+    // Manajemen Cabang & Lokasi (Edit lokasi, jam operasional, peta & tambah cabang)
+    Route::get('/cabang', [AdminBranchController::class, 'index'])->name('branches.index');
+    Route::post('/cabang', [AdminBranchController::class, 'store'])->name('branches.store');
+    Route::put('/cabang/{branch}', [AdminBranchController::class, 'update'])->whereNumber('branch')->name('branches.update');
+    Route::post('/cabang/{branch}/toggle', [AdminBranchController::class, 'toggle'])->whereNumber('branch')->name('branches.toggle');
 
     // Katalog Frame (untuk Photo Studio Room 2 & Room 3 Batu Lima)
     Route::get('/frames', [AdminFrameController::class, 'index'])->name('frames.index');

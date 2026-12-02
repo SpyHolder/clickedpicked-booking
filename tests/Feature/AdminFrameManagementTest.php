@@ -68,5 +68,11 @@ class AdminFrameManagementTest extends TestCase
         $this->assertSame(4, $frame->jumlah_slot);
         $this->assertSame('#7b2631', $frame->warna_aksen);
         $this->assertSame('Deskripsi baru', $frame->deskripsi);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.frames.index'))
+            ->assertOk()
+            ->assertSee('FR-99A')
+            ->assertSee('Minimalist Strip Updated');
     }
 }

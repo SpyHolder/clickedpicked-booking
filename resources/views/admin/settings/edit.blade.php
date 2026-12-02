@@ -13,9 +13,6 @@
         <div>
             <p class="text-[11px] font-bold uppercase tracking-widest text-[#7b2631]">Master Data · Konfigurasi</p>
             <h1 class="mt-0.5 text-2xl font-black tracking-tight text-[#172033]">Pengaturan QRIS, WhatsApp &amp; Google Drive</h1>
-            <p class="mt-1 text-xs text-slate-500">
-                Hubungkan Google Drive studio untuk upload otomatis hasil edit foto, serta kelola gambar QRIS dan template pesan WhatsApp pelanggan.
-            </p>
         </div>
     </div>
 
@@ -23,13 +20,10 @@
     <div id="google-drive-integration" class="rounded-lg border border-slate-200 bg-white p-5 space-y-5">
         <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
-                <p class="text-[11px] font-bold uppercase tracking-widest text-[#7b2631]">Penyimpanan Cloud · Otomatis</p>
+                <p class="text-[11px] font-bold uppercase tracking-widest text-[#7b2631]">Penyimpanan Cloud</p>
                 <h2 class="mt-0.5 text-base font-black text-[#172033]">
-                    <i class="fa-brands fa-google-drive mr-1.5 text-[#7b2631]" aria-hidden="true"></i> Integrasi Google Drive (Hasil Edit Foto)
+                    <i class="fa-brands fa-google-drive mr-1.5 text-[#7b2631]" aria-hidden="true"></i> Integrasi Google Drive (Hasil Edit &amp; Foto Raw)
                 </h2>
-                <p class="mt-1 text-xs text-slate-500">
-                    Saat terhubung, setiap foto hasil edit yang diunggah admin otomatis dimasukkan ke subfolder pelanggan di Google Drive dan link dibagikan ke WhatsApp.
-                </p>
             </div>
 
             @if ($driveStatus['configured'] && $driveStatus['mode'] === 'oauth')
@@ -58,14 +52,14 @@
                     @method('PATCH')
                     <input type="text" name="google_drive_folder_id" value="{{ old('google_drive_folder_id', $driveFolderId) }}"
                         placeholder="Tempel ID atau link folder Drive Hasil Edit..."
-                        class="flex-1 min-w-[180px] rounded bg-white px-2.5 py-1.5 text-xs font-mono text-[#172033] border border-slate-300 focus:border-[#7b2631] focus:outline-none">
+                        class="flex-1 min-w-0 rounded bg-white px-2.5 py-1.5 text-xs font-mono text-[#172033] border border-slate-300 focus:border-[#7b2631] focus:outline-none">
                     <button type="submit"
                         class="shrink-0 rounded-md bg-[#172033] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7b2631] cursor-pointer">
                         Simpan
                     </button>
                 </form>
                 <p class="text-[11px] text-slate-500">
-                    Subfolder hasil edit dibuat dengan format <code>ED-XXXX - Nama Pelanggan</code> dan dibagikan ke WhatsApp (kosongkan untuk fallback <code>.env</code>).
+                    Format subfolder: <code>ED-XXXX - Nama Pelanggan</code>.
                     @if ($driveFolderId !== '')
                         <a href="https://drive.google.com/drive/folders/{{ $driveFolderId }}" target="_blank" rel="noopener noreferrer" class="ml-1 font-bold text-[#7b2631] hover:underline">Buka Folder Hasil Edit</a>
                     @endif
@@ -79,14 +73,14 @@
                     @method('PATCH')
                     <input type="text" name="google_drive_raw_folder_id" value="{{ old('google_drive_raw_folder_id', $driveRawFolderId) }}"
                         placeholder="Tempel ID atau link folder Drive Raw..."
-                        class="flex-1 min-w-[180px] rounded bg-white px-2.5 py-1.5 text-xs font-mono text-[#172033] border border-slate-300 focus:border-[#7b2631] focus:outline-none">
+                        class="flex-1 min-w-0 rounded bg-white px-2.5 py-1.5 text-xs font-mono text-[#172033] border border-slate-300 focus:border-[#7b2631] focus:outline-none">
                     <button type="submit"
                         class="shrink-0 rounded-md bg-[#172033] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7b2631] cursor-pointer">
                         Simpan
                     </button>
                 </form>
                 <p class="text-[11px] text-slate-500">
-                    Dipisah dari folder hasil edit. Otomatis tersusun bertingkat: <code>Room / DD-MM-YYYY / Nama Client - BK-XXXX</code> (<strong>private</strong>) untuk galeri QR khusus sesi masing-masing.
+                    Struktur: <code>Room / DD-MM-YYYY / Nama Client - BK-XXXX</code> (private).
                     @if ($driveRawFolderId !== '')
                         <a href="https://drive.google.com/drive/folders/{{ $driveRawFolderId }}" target="_blank" rel="noopener noreferrer" class="ml-1 font-bold text-[#7b2631] hover:underline">Buka Folder Raw</a>
                     @endif
@@ -94,38 +88,7 @@
             </div>
         </div>
 
-        <div class="rounded-md border border-slate-200 bg-[#fbf8f2] p-4 space-y-2">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Authorized Redirect URI (Google Cloud Console)</p>
-            <div class="flex items-center gap-2">
-                <code id="drive-redirect-uri-text" class="flex-1 rounded bg-white px-2 py-1 text-xs font-mono text-[#172033] border border-slate-200 break-all">{{ $driveRedirectUri }}</code>
-                <button type="button" id="copy-drive-redirect-btn"
-                    class="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#172033] transition hover:bg-slate-50 cursor-pointer"
-                    title="Salin Redirect URI">
-                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
-                    <span id="copy-drive-redirect-label" class="ml-1">Salin</span>
-                </button>
-            </div>
-            <p class="text-[11px] text-slate-500">Pastikan URI di atas terdaftar persis pada Authorized redirect URIs di OAuth 2.0 Client Google Cloud Console Anda.</p>
-        </div>
-
-        @if (!$driveStatus['has_client_config'])
-            <div class="rounded-md border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
-                <p class="font-bold"><i class="fa-solid fa-circle-info mr-1.5" aria-hidden="true"></i> Kredensial OAuth Client Belum Diisi</p>
-                <p class="mt-1 leading-relaxed text-amber-800">
-                    Isi <code>GOOGLE_DRIVE_CLIENT_ID</code> dan <code>GOOGLE_DRIVE_CLIENT_SECRET</code> pada file <code>.env</code> server, lalu muat ulang halaman ini untuk mengaktifkan tombol <strong>Hubungkan Google Drive</strong>.
-                </p>
-            </div>
-        @endif
-
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-            <p class="text-xs text-slate-500">
-                @if ($driveStatus['configured'])
-                    Queue worker (<code>php artisan queue:work</code>) harus berjalan di server agar antrean unggahan background langsung diproses.
-                @else
-                    Selama Google Drive belum terhubung, foto hasil edit tetap tersimpan aman di penyimpanan lokal server.
-                @endif
-            </p>
-
             <div class="flex flex-wrap items-center gap-2.5">
                 @if ($driveStatus['has_client_config'])
                     <a href="{{ route('admin.settings.google-drive.connect') }}"
@@ -149,22 +112,52 @@
                 @endif
             </div>
         </div>
+
+        <details class="rounded-md border border-slate-200 bg-[#fbf8f2] px-4 py-3 text-xs" @if(!$driveStatus['has_client_config']) open @endif>
+            <summary class="cursor-pointer font-bold text-[#172033] select-none">
+                <i class="fa-solid fa-gear mr-1.5 text-slate-500" aria-hidden="true"></i> Konfigurasi Teknis OAuth &amp; Server
+            </summary>
+            <div class="mt-3 space-y-3 border-t border-slate-200/80 pt-3">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Authorized Redirect URI (Google Cloud Console)</p>
+                    <div class="mt-1.5 flex items-center gap-2">
+                        <code id="drive-redirect-uri-text" class="flex-1 rounded bg-white px-2.5 py-1.5 text-xs font-mono text-[#172033] border border-slate-200 break-all">{{ $driveRedirectUri }}</code>
+                        <button type="button" id="copy-drive-redirect-btn"
+                            class="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#172033] transition hover:bg-slate-50 cursor-pointer"
+                            title="Salin Redirect URI">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                            <span id="copy-drive-redirect-label" class="ml-1">Salin</span>
+                        </button>
+                    </div>
+                </div>
+
+                @if (!$driveStatus['has_client_config'])
+                    <div class="rounded-md border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-amber-900">
+                        <p class="font-bold"><i class="fa-solid fa-circle-info mr-1.5" aria-hidden="true"></i> Kredensial OAuth Client Belum Diisi</p>
+                        <p class="mt-1 text-amber-800">
+                            Isi <code>GOOGLE_DRIVE_CLIENT_ID</code> dan <code>GOOGLE_DRIVE_CLIENT_SECRET</code> pada file <code>.env</code> server, lalu muat ulang halaman.
+                        </p>
+                    </div>
+                @endif
+
+                <p class="text-[11px] text-slate-500">
+                    Pastikan <code>php artisan queue:work</code> aktif di server untuk memproses unggahan background ke Google Drive.
+                </p>
+            </div>
+        </details>
     </div>
 
-    <form method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-12">
+    <form method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data" class="grid gap-6 xl:grid-cols-12 items-start">
         @csrf
         @method('PUT')
 
         {{-- Kolom Kiri (5 cols): QRIS Pembayaran Studio --}}
-        <div class="lg:col-span-5">
+        <div class="xl:col-span-5">
             <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-5">
                 <div class="border-b border-slate-100 pb-3">
                     <h2 class="text-sm font-black text-[#172033]">
                         <i class="fa-solid fa-qrcode mr-1.5 text-[#7b2631]" aria-hidden="true"></i> Gambar QRIS Pembayaran
                     </h2>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Gambar ini akan tampil pada Langkah 3 Wizard Booking saat pelanggan melakukan pembayaran sesi studio.
-                    </p>
                 </div>
 
                 {{-- Pratinjau QRIS Saat Ini / Baru --}}
@@ -205,15 +198,12 @@
         </div>
 
         {{-- Kolom Kanan (7 cols): Template Pesan WhatsApp --}}
-        <div class="lg:col-span-7">
+        <div class="xl:col-span-7">
             <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-5">
                 <div class="border-b border-slate-100 pb-3">
                     <h2 class="text-sm font-black text-[#172033]">
                         <i class="fa-brands fa-whatsapp mr-1.5 text-emerald-700" aria-hidden="true"></i> Template Pesan WhatsApp
                     </h2>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Sesuaikan redaksi pesan otomatis maupun pesan siap kirim. Pertahankan placeholder bertanda kurung kurawal agar data terisi otomatis.
-                    </p>
                 </div>
 
                 <div class="space-y-4">

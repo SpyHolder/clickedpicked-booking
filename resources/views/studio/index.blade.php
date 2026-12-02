@@ -2,8 +2,8 @@
 @section('title', 'Pilih Studio & Photo Booth')
 @section('content')
 @php
-    $batuRooms = $rooms->filter(fn ($r) => $r->cabang === 'batu_lima' || str_contains(strtolower((string) $r->cabang), 'batu'))->values();
-    $merdekaRooms = $rooms->filter(fn ($r) => $r->cabang === 'jalan_merdeka' || str_contains(strtolower((string) $r->cabang), 'merdeka'))->values();
+    $branchesList = $branches ?? \App\Models\Branch::activeDisplayList();
+    $firstActiveBranch = $branchesList->first();
 
     $standInPhotos = [
         ['src' => 'assets/img/photo-f19490668-960.jpg', 'alt' => 'Pencahayaan softbox studio fotografi terkalibrasi'],
@@ -34,26 +34,30 @@
 
         {{-- Filter Bar by Branch --}}
         <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
-            <div class="inline-flex border border-[var(--line-strong)] bg-[#faf7f1] p-1" role="group" aria-label="Filter Cabang Studio">
+            <div class="inline-flex flex-wrap gap-1 rounded-full border border-[var(--line-strong)] bg-white p-1" role="group" aria-label="Filter Cabang Studio">
                 <button type="button" data-filter-btn="all"
                     onclick="filterStudioCabang('all')"
-                    class="studio-filter-btn px-4 py-2 text-sm font-semibold transition cursor-pointer bg-[#1e1b16] text-[#f4efe5]">
+                    class="studio-filter-btn rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer bg-[#7b2631] text-white">
                     Semua Ruangan ({{ $rooms->count() }})
                 </button>
-                <button type="button" data-filter-btn="batu_lima"
-                    onclick="filterStudioCabang('batu_lima')"
-                    class="studio-filter-btn px-4 py-2 text-sm font-medium transition cursor-pointer text-[#5c5549] hover:text-[#1e1b16]">
-                    Cabang Batu 5 ({{ $batuRooms->count() }})
-                </button>
-                <button type="button" data-filter-btn="jalan_merdeka"
-                    onclick="filterStudioCabang('jalan_merdeka')"
-                    class="studio-filter-btn px-4 py-2 text-sm font-medium transition cursor-pointer text-[#5c5549] hover:text-[#1e1b16]">
-                    Cabang Jalan Merdeka ({{ $merdekaRooms->count() }})
-                </button>
+                @foreach ($branchesList as $bItem)
+                    @php
+                        $bCount = $rooms->filter(fn ($r) => (int) $r->id_branch === (int) $bItem->id_branch || $r->cabang === $bItem->kode_cabang)->count();
+                    @endphp
+                    <button type="button" data-filter-btn="{{ $bItem->kode_cabang }}"
+                        onclick="filterStudioCabang('{{ $bItem->kode_cabang }}')"
+                        class="studio-filter-btn rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer text-[#6b6255] hover:text-[#181715]">
+                        Cabang {{ $bItem->nama_cabang }} ({{ $bCount }})
+                    </button>
+                @endforeach
             </div>
 
             <p class="t-label tabular-nums">
-                Senin – Kamis 13.00–22.00 · Jumat – Minggu 11.00–22.00 WIB
+                @if ($firstActiveBranch)
+                    Senin – Kamis {{ str_replace(':', '.', $firstActiveBranch->jam_buka_weekday) }}–{{ str_replace(':', '.', $firstActiveBranch->jam_tutup_weekday) }} · Jumat – Minggu {{ str_replace(':', '.', $firstActiveBranch->jam_buka_weekend) }}–{{ str_replace(':', '.', $firstActiveBranch->jam_tutup_weekend) }} WIB
+                @else
+                    Senin – Kamis 13.00–22.00 · Jumat – Minggu 11.00–22.00 WIB
+                @endif
             </p>
         </div>
 
@@ -86,7 +90,7 @@
                         </a>
 
                         <div class="p-6 pb-4">
-                            <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="t-label font-medium text-[#7b2631]">
                                     <i class="fa-solid fa-location-dot text-[11px] mr-1" aria-hidden="true"></i>
                                     {{ $room->cabang_label }} · {{ $room->jenis_room_label }}
@@ -178,18 +182,21 @@ function filterStudioCabang(cabang) {
     buttons.forEach(btn => {
         const filterType = btn.getAttribute('data-filter-btn');
         if (filterType === cabang) {
-            btn.className = 'studio-filter-btn px-4 py-2 text-sm font-semibold transition cursor-pointer bg-[#1e1b16] text-[#f4efe5]';
+            btn.className = 'studio-filter-btn rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer bg-[#7b2631] text-white';
         } else {
-            btn.className = 'studio-filter-btn px-4 py-2 text-sm font-medium transition cursor-pointer text-[#5c5549] hover:text-[#1e1b16]';
+            btn.className = 'studio-filter-btn rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer text-[#6b6255] hover:text-[#181715]';
         }
     });
 
     cards.forEach(card => {
         const roomCabang = card.getAttribute('data-room-cabang');
         if (cabang === 'all' || roomCabang === cabang) {
-            card.classList.remove('hidden');
+            card.classList.remove('hidden', 'panel-reveal');
+            void card.offsetWidth;
+            card.classList.add('panel-reveal');
         } else {
             card.classList.add('hidden');
+            card.classList.remove('panel-reveal');
         }
     });
 }

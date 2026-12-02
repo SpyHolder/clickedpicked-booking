@@ -21,11 +21,8 @@
                     <div>
                         <p class="t-label text-[#7b2631] font-medium">Langkah 2 dari 4 · Jadwal &amp; Peserta</p>
                         <h1 class="t-h2 mt-1">Pilih tanggal, jumlah orang &amp; jam sesi</h1>
-                        <p class="mt-1 t-body text-[#5c5549]">
-                            Ruangan terkunci privat untuk grup Anda selama jeda slot ({{ $intervalMenit }} menit), termasuk sesi foto {{ $durationMenit }} menit.
-                        </p>
                     </div>
-                    <a href="{{ route('booking.wizard') }}" class="t-btn t-btn-secondary text-sm min-h-[42px] px-4">
+                    <a href="{{ route('booking.wizard') }}" class="t-btn t-btn-secondary text-sm min-h-[44px] px-4">
                         <i class="fa-solid fa-arrow-left text-xs" aria-hidden="true"></i>
                         <span>Ubah Data</span>
                     </a>
@@ -83,16 +80,13 @@
 
                     <div>
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="field-label mb-0">Jam mulai sesi</label>
+                            <label class="field-label mb-0">Jam mulai sesi <span class="font-normal text-[#5c5549]">(sesi {{ $durationMenit }} mnt · blok {{ $intervalMenit }} mnt)</span></label>
                             <span id="selected-slot-badge" class="hidden status-badge bg-[#1e1b16] text-[#f4efe5] tabular-nums"></span>
                         </div>
-                        <p class="mt-1 text-xs text-[#5c5549]">
-                            Setiap sesi berlangsung <strong>{{ $durationMenit }} menit</strong> dan mengunci ruangan penuh selama <strong>{{ $intervalMenit }} menit</strong> (sisa waktu untuk menunggu/pilih foto).
-                        </p>
 
                         <div id="slots" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
                             <p class="col-span-full border border-dashed border-[var(--line-strong)] ground-surface p-6 text-center text-sm text-[#5c5549]">
-                                Pilih tanggal sesi terlebih dahulu untuk menampilkan jam yang tersedia.
+                                Pilih tanggal sesi terlebih dahulu.
                             </p>
                         </div>
                         <input type="hidden" name="jam_mulai" id="jam_mulai" value="{{ old('jam_mulai') }}">
@@ -172,12 +166,12 @@
 
                 if (!isAvailable) {
                     button.disabled = true;
-                    button.className = 'cursor-not-allowed rounded-[2px] border border-[var(--line)] bg-[#e7dfcf]/60 p-3.5 text-sm font-medium text-[#5c5549]/60 line-through';
+                    button.className = 'min-h-[44px] cursor-not-allowed rounded-[2px] border border-[var(--line)] bg-[#e7dfcf]/60 p-3 text-sm font-medium text-[#5c5549]/60 line-through';
                 } else {
                     const isSelected = selectedInput.value === time;
                     button.className = isSelected
-                        ? 'rounded-[2px] border border-[#1e1b16] bg-[#1e1b16] p-3.5 text-sm font-semibold text-[#f4efe5] transition cursor-pointer'
-                        : 'rounded-[2px] border border-[var(--line-strong)] bg-white p-3.5 text-sm font-medium text-[#1e1b16] transition hover:border-[#1e1b16] hover:bg-[#e7dfcf] cursor-pointer';
+                        ? 'min-h-[44px] rounded-[2px] border border-[#1e1b16] bg-[#1e1b16] p-3 text-sm font-semibold text-[#f4efe5] transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer'
+                        : 'min-h-[44px] rounded-[2px] border border-[var(--line-strong)] bg-white p-3 text-sm font-medium text-[#1e1b16] transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#1e1b16] hover:bg-[#e7dfcf] active:scale-[0.98] cursor-pointer';
 
                     button.onclick = () => {
                         selectedInput.value = time;
@@ -186,9 +180,9 @@
                             slotBadge.classList.remove('hidden');
                         }
                         slotsContainer.querySelectorAll('button:not(:disabled)').forEach(item => {
-                            item.className = 'rounded-[2px] border border-[var(--line-strong)] bg-white p-3.5 text-sm font-medium text-[#1e1b16] transition hover:border-[#1e1b16] hover:bg-[#e7dfcf] cursor-pointer';
+                            item.className = 'min-h-[44px] rounded-[2px] border border-[var(--line-strong)] bg-white p-3 text-sm font-medium text-[#1e1b16] transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#1e1b16] hover:bg-[#e7dfcf] active:scale-[0.98] cursor-pointer';
                         });
-                        button.className = 'rounded-[2px] border border-[#1e1b16] bg-[#1e1b16] p-3.5 text-sm font-semibold text-[#f4efe5] transition cursor-pointer';
+                        button.className = 'min-h-[44px] rounded-[2px] border border-[#1e1b16] bg-[#1e1b16] p-3 text-sm font-semibold text-[#f4efe5] transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer';
                     };
                 }
                 slotsContainer.appendChild(button);

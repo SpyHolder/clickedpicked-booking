@@ -25,7 +25,7 @@
                     <p class="t-label text-[#7b2631] font-medium">Langkah 3 dari 4 · Pembayaran QRIS</p>
                     <h1 class="t-h2 mt-1">Pembayaran sesi foto</h1>
                     <p class="mt-2 t-body text-[#5c5549]">
-                        Slot jadwal Anda telah dikunci. Silakan lakukan pembayaran sesuai nominal di bawah lalu unggah bukti transaksi.
+                        Lakukan pembayaran QRIS sesuai nominal di bawah, lalu unggah bukti transaksi.
                     </p>
                 </div>
 
@@ -65,7 +65,7 @@
                         @endif
                     </div>
                     <p class="mt-3 text-center text-xs text-[#5c5549]">
-                        Menerima pembayaran dari seluruh aplikasi m-Banking dan e-Wallet (GoPay, OVO, Dana, ShopeePay).
+                        Mendukung seluruh aplikasi m-Banking &amp; e-Wallet QRIS.
                     </p>
                 </div>
 

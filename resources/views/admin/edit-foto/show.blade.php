@@ -70,9 +70,9 @@
         </div>
     @endif
 
-    <div class="grid gap-6 lg:grid-cols-3">
-        {{-- Kolom Kiri (2/3): Data Pelanggan, Detail Frame & Slot Foto, dan Panel Upload Hasil Edit --}}
-        <div class="space-y-6 lg:col-span-2">
+    <div class="grid gap-6 xl:grid-cols-12 items-start">
+        {{-- Kolom Kiri (8 cols): Data Pelanggan, Detail Frame & Slot Foto, dan Panel Upload Hasil Edit --}}
+        <div class="space-y-6 xl:col-span-8">
 
             {{-- Card 1: Informasi Pelanggan & Sesi Booking --}}
             <div class="rounded-lg border border-slate-200 bg-white p-5">
@@ -285,16 +285,7 @@
             {{-- Card 3: PANEL UPLOAD HASIL EDIT (Foto + Frame & Custom Frame) --}}
             <div class="rounded-lg border border-slate-200 bg-white p-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h2 class="text-xs font-bold uppercase tracking-wider text-[#7b2631]">Upload Hasil Edit (Foto + Frame / Custom Frame)</h2>
-                        <p class="mt-0.5 text-xs text-slate-500">
-                            @if ($driveConfigured ?? false)
-                                Foto yang diunggah akan otomatis dimasukkan ke subfolder pelanggan di Google Drive studio.
-                            @else
-                                Google Drive belum dihubungkan — file sementara tersimpan di server lokal. <a href="{{ route('admin.settings.edit') }}#google-drive-integration" class="font-bold text-[#7b2631] underline">Hubungkan Google Drive</a>
-                            @endif
-                        </p>
-                    </div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-[#7b2631]">Upload Hasil Edit (Foto + Frame / Custom Frame)</h2>
                     <div class="flex flex-wrap items-center gap-2">
                         @if ($driveConfigured ?? false)
                             <span class="status-badge border border-emerald-200 bg-emerald-50 text-emerald-700">
@@ -314,8 +305,8 @@
                                 <i class="fa-solid fa-triangle-exclamation mr-1.5 text-amber-700" aria-hidden="true"></i>
                                 Google Drive Belum Dihubungkan (OAuth 2.0)
                             </p>
-                            <p class="mt-0.5 text-[11px] leading-relaxed text-amber-900">
-                                Foto yang diunggah saat ini hanya tersimpan di penyimpanan lokal server dan tautan pelanggan akan mengarah ke halaman cek status (<code>/edit-foto/status/...</code>), bukan ke Google Drive.
+                            <p class="mt-0.5 text-[11px] text-amber-900">
+                                File yang diunggah saat ini tersimpan di penyimpanan lokal server.
                             </p>
                         </div>
                         <a href="{{ route('admin.settings.edit') }}#google-drive-integration"
@@ -435,25 +426,25 @@
                     <form method="POST" action="{{ route('admin.edit-foto.drive-link', $editRequest->id_request) }}"
                         class="mt-3 flex flex-wrap items-end gap-2 rounded-md border border-slate-200 bg-slate-50 p-3">
                         @csrf
-                        <div class="min-w-[240px] flex-1">
-                            <label class="field-label text-xs">Link Folder Google Drive Hasil Edit (Opsional — jika ingin menyertakan link Drive)</label>
+                        <div class="w-full sm:w-auto sm:flex-1 min-w-0">
+                            <label class="field-label text-xs">Link Folder Google Drive Hasil Edit (Opsional)</label>
                             <input type="url" name="drive_folder_url" value="{{ old('drive_folder_url', $editRequest->drive_folder_url) }}"
                                 class="field-input bg-white text-xs" placeholder="https://drive.google.com/drive/folders/...">
                         </div>
-                        <button type="submit" class="h-9 rounded-md border border-slate-300 bg-white px-3.5 text-xs font-bold text-[#172033] hover:bg-slate-100">
+                        <button type="submit" class="h-10 rounded-md border border-slate-300 bg-white px-3.5 text-xs font-bold text-[#172033] hover:bg-slate-100 cursor-pointer">
                             Simpan Link
                         </button>
                     </form>
                 @else
-                    <div class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-                        Klik tombol <strong>Terima & Masukkan Antrian</strong> lalu <strong>Ambil & Kerjakan</strong> di panel kanan terlebih dahulu untuk mulai meng-upload hasil edit.
+                    <div class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                        Panel upload aktif saat permintaan berstatus <strong>Diproses</strong>.
                     </div>
                 @endif
 
                 {{-- Daftar File Hasil Edit yang Sudah Diupload --}}
                 @if ($uploadedPhotos->isNotEmpty())
                     <div class="mt-5 space-y-4">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Galeri Hasil Edit yang Sudah Terunggah</h3>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Galeri Hasil Edit</h3>
                         <div class="grid gap-3 sm:grid-cols-2">
                             @foreach ($uploadedPhotos as $photo)
                                 @php
@@ -469,6 +460,31 @@
                                 @endphp
                                 <div class="flex flex-col justify-between rounded-md border {{ $pState === 'failed' ? 'border-red-200 bg-red-50/30' : 'border-slate-200 bg-white' }} p-3">
                                     <div>
+                                        {{-- Status Header di Luar Gambar (Tidak menutupi foto hasil edit) --}}
+                                        <div class="mb-2 flex items-center justify-between gap-2">
+                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold {{ $photo->kategori_hasil === 'custom_frame' ? 'bg-[#7b2631] text-white' : 'bg-[#172033] text-white' }}">
+                                                {{ $photo->kategori_hasil === 'custom_frame' ? 'Custom Frame' : 'Foto + Frame' }}
+                                            </span>
+
+                                            @if ($pState === 'drive')
+                                                <span class="rounded bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    <i class="fa-brands fa-google-drive mr-0.5" aria-hidden="true"></i> Drive
+                                                </span>
+                                            @elseif ($pState === 'local')
+                                                <span class="rounded bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    <i class="fa-solid fa-hard-drive mr-0.5" aria-hidden="true"></i> Lokal
+                                                </span>
+                                            @elseif ($pState === 'uploading')
+                                                <span class="rounded bg-sky-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    Antrean
+                                                </span>
+                                            @elseif ($pState === 'failed')
+                                                <span class="rounded bg-red-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    Gagal
+                                                </span>
+                                            @endif
+                                        </div>
+
                                         <div class="relative aspect-4/3 w-full overflow-hidden rounded border border-slate-100 bg-slate-100">
                                             @if ($pState === 'drive')
                                                 <img src="https://drive.google.com/thumbnail?id={{ $pFileId }}&sz=w600" alt="{{ $photo->nama_file }}"
@@ -491,28 +507,6 @@
                                                     <i class="fa-solid fa-triangle-exclamation text-2xl" aria-hidden="true"></i>
                                                     <span class="text-[11px] font-bold">Gagal Mengunggah</span>
                                                 </div>
-                                            @endif
-
-                                            <span class="absolute left-2 top-2 rounded px-2 py-0.5 text-[10px] font-bold {{ $photo->kategori_hasil === 'custom_frame' ? 'bg-[#7b2631] text-white' : 'bg-[#172033] text-white' }}">
-                                                {{ $photo->kategori_hasil === 'custom_frame' ? 'Custom Frame' : 'Foto + Frame' }}
-                                            </span>
-
-                                            @if ($pState === 'drive')
-                                                <span class="absolute right-2 top-2 rounded bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
-                                                    <i class="fa-brands fa-google-drive mr-0.5" aria-hidden="true"></i> Drive
-                                                </span>
-                                            @elseif ($pState === 'local')
-                                                <span class="absolute right-2 top-2 rounded bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-white">
-                                                    <i class="fa-solid fa-hard-drive mr-0.5" aria-hidden="true"></i> Lokal
-                                                </span>
-                                            @elseif ($pState === 'uploading')
-                                                <span class="absolute right-2 top-2 rounded bg-sky-700 px-2 py-0.5 text-[10px] font-bold text-white">
-                                                    Antrean
-                                                </span>
-                                            @elseif ($pState === 'failed')
-                                                <span class="absolute right-2 top-2 rounded bg-red-700 px-2 py-0.5 text-[10px] font-bold text-white">
-                                                    Gagal
-                                                </span>
                                             @endif
                                         </div>
                                         <p class="mt-2 truncate font-mono text-xs font-bold text-[#172033]" title="{{ $photo->nama_file }}">
@@ -563,8 +557,8 @@
             </div>
         </div>
 
-        {{-- Kolom Kanan (1/3): Panel Tindakan Status & Kirim WhatsApp --}}
-        <div class="space-y-6">
+        {{-- Kolom Kanan (4 cols): Panel Tindakan Status & Kirim WhatsApp --}}
+        <div class="space-y-6 xl:col-span-4">
             <div class="rounded-lg border border-slate-200 bg-white p-5">
                 <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Tindakan Operasional</h2>
 
@@ -572,8 +566,8 @@
                     @if ($st === 'menunggu_verifikasi')
                         <form method="POST" action="{{ route('admin.edit-foto.accept', $editRequest->id_request) }}">
                             @csrf
-                            <button type="submit" class="w-full rounded-md bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">
-                                <i class="fa-solid fa-check mr-1"></i> Terima & Masukkan Antrian
+                            <button type="submit" class="w-full rounded-md bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-800 cursor-pointer">
+                                <i class="fa-solid fa-check mr-1"></i> Terima &amp; Masukkan Antrian
                             </button>
                         </form>
                     @endif
@@ -581,8 +575,8 @@
                     @if ($st === 'pending')
                         <form method="POST" action="{{ route('admin.edit-foto.claim', $editRequest->id_request) }}">
                             @csrf
-                            <button type="submit" class="w-full rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
-                                Ambil & Mulai Kerjakan
+                            <button type="submit" class="w-full rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 cursor-pointer">
+                                Ambil &amp; Mulai Kerjakan
                             </button>
                         </form>
                     @endif
@@ -597,7 +591,7 @@
                                 <label class="block text-xs font-semibold text-red-900">Alasan Penolakan *</label>
                                 <textarea name="alasan_penolakan" rows="2" maxlength="500" required
                                     class="field-input bg-white text-xs" placeholder="Contoh: Nomor file foto tidak ditemukan di folder Drive sesi"></textarea>
-                                <button type="submit" class="w-full rounded-md bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">
+                                <button type="submit" class="w-full rounded-md bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 cursor-pointer">
                                     Konfirmasi Tolak
                                 </button>
                             </form>
@@ -605,18 +599,15 @@
                     @endif
 
                     @if ($st === 'diproses')
-                        <div class="rounded-md border border-sky-200 bg-sky-50 p-3.5 text-xs text-sky-900">
-                            <p class="font-bold">Sedang Dikerjakan oleh: {{ $editRequest->handler?->nama ?? 'Admin' }}</p>
-                            <p class="mt-1">
-                                1. Upload file hasil <strong>Foto + Frame</strong> atau <strong>Custom Frame</strong> pada panel di sebelah kiri.<br>
-                                2. Setelah terupload ({{ $uploadedPhotos->count() }} file saat ini), klik tombol <strong>Tandai Selesai</strong> di bawah.
-                            </p>
+                        <div class="flex items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900">
+                            <span class="font-bold">Dikerjakan: {{ $editRequest->handler?->nama ?? 'Admin' }}</span>
+                            <span class="font-mono font-bold text-sky-800">{{ $uploadedPhotos->count() }} file</span>
                         </div>
                         <form method="POST" action="{{ route('admin.edit-foto.complete', $editRequest->id_request) }}">
                             @csrf
                             <button type="submit"
                                 @disabled($readyPhotosCount < 1 && empty($editRequest->drive_folder_url))
-                                class="w-full rounded-md bg-teal-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">
+                                class="w-full rounded-md bg-teal-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer">
                                 <i class="fa-solid fa-check mr-1"></i> Tandai Selesai Edit
                             </button>
                         </form>
@@ -684,12 +675,12 @@
     </div>
 
     {{-- Modal Zoom Preview Frame & Foto Slot --}}
-    <div id="admin-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#172033]/80 p-4 backdrop-blur-xs">
-        <div class="relative w-full max-w-2xl overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl">
+    <div id="admin-preview-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-[#172033]/80 p-4 backdrop-blur-xs">
+        <div class="modal-dialog relative w-full max-w-2xl overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl">
             <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
                 <h3 id="admin-preview-modal-title" class="text-sm font-black text-[#172033]">Preview</h3>
                 <button type="button" id="admin-preview-modal-close"
-                    class="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    class="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 cursor-pointer"
                     aria-label="Tutup preview">
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
@@ -711,8 +702,12 @@
     const closeBtn = document.getElementById('admin-preview-modal-close');
 
     function closePreviewModal() {
-        modal?.classList.add('hidden');
-        modal?.classList.remove('flex');
+        if (!modal) return;
+        modal.classList.remove('is-open');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }, 180);
     }
 
     document.querySelectorAll('.admin-zoom-preview-btn').forEach(btn => {
@@ -724,6 +719,7 @@
             if (modalTitle) modalTitle.textContent = title;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+            requestAnimationFrame(() => modal.classList.add('is-open'));
         });
     });
 

@@ -21,7 +21,7 @@
         </div>
     </div>
 
-    <div class="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+    <div class="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
         {{-- Kolom Kiri: Form Informasi Studio --}}
         <form method="POST" action="{{ route('admin.studio.update', $room->id_room) }}"
             class="h-fit space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-2xs">
@@ -33,23 +33,16 @@
             <div>
                 <label class="field-label text-xs">Pilih Cabang Studio *</label>
                 <div class="grid gap-2.5 sm:grid-cols-2">
-                    <label class="relative flex cursor-pointer rounded-xl border-2 p-3 transition hover:border-[#172033] has-checked:border-[#172033] has-checked:bg-[#f3f0e8]/50">
-                        <input type="radio" name="cabang" value="batu_lima" class="mt-0.5 text-[#172033] focus:ring-[#172033]"
-                            @checked($currentCabang === 'batu_lima') required>
-                        <div class="ml-2.5">
-                            <span class="block text-xs font-black text-[#172033]">Cabang Batu 5</span>
-                            <span class="text-[11px] text-slate-500">Jl. Merdeka, BT 5 Atas</span>
-                        </div>
-                    </label>
-
-                    <label class="relative flex cursor-pointer rounded-xl border-2 p-3 transition hover:border-[#7b2631] has-checked:border-[#7b2631] has-checked:bg-[#f3f0e8]/50">
-                        <input type="radio" name="cabang" value="jalan_merdeka" class="mt-0.5 text-[#7b2631] focus:ring-[#7b2631]"
-                            @checked($currentCabang === 'jalan_merdeka') required>
-                        <div class="ml-2.5">
-                            <span class="block text-xs font-black text-[#7b2631]">Cabang Jalan Merdeka</span>
-                            <span class="text-[11px] text-slate-500">Jl. Merdeka</span>
-                        </div>
-                    </label>
+                    @foreach ($branches ?? \App\Models\Branch::allOrderedSafely() as $branch)
+                        <label class="relative flex cursor-pointer rounded-xl border-2 p-3 transition hover:border-[#7b2631] has-checked:border-[#7b2631] has-checked:bg-[#f3f0e8]/50">
+                            <input type="radio" name="cabang" value="{{ $branch->kode_cabang }}" class="mt-0.5 text-[#7b2631] focus:ring-[#7b2631]"
+                                @checked($currentCabang === $branch->kode_cabang) required>
+                            <div class="ml-2.5">
+                                <span class="block text-xs font-black text-[#172033]">Cabang {{ $branch->nama_cabang }}</span>
+                                <span class="text-[11px] text-slate-500">{{ $branch->alamat }}</span>
+                            </div>
+                        </label>
+                    @endforeach
                 </div>
                 @error('cabang')
                     <p class="field-error mt-1">{{ $message }}</p>
@@ -91,10 +84,6 @@
             <div>
                 <label for="nama_room" class="field-label text-xs">Nama / Nomor Ruangan *</label>
                 <input id="nama_room" class="field-input text-sm font-bold" name="nama_room" value="{{ old('nama_room', $room->nama_room) }}" required>
-                <p class="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
-                    <i class="fa-solid fa-circle-info text-slate-400"></i>
-                    Nama ruangan sederhana (contoh: <code>Room 1</code>). Nama cabang dan jenis ruangan dikelola otomatis oleh sistem.
-                </p>
                 @error('nama_room')
                     <p class="field-error">{{ $message }}</p>
                 @enderror
@@ -162,51 +151,50 @@
             </div>
 
             <form method="POST" action="{{ route('admin.studio.images.store', $room->id_room) }}"
-                enctype="multipart/form-data" class="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-4">
+                enctype="multipart/form-data" class="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                 @csrf
-                <div>
-                    <label for="image" class="field-label text-xs">Pilih Gambar *</label>
-                    <input id="image" type="file" name="image" accept="image/jpeg,image/png,image/webp" required
-                        class="field-input bg-white text-xs file:mr-3 file:rounded file:border-0 file:bg-slate-200 file:px-3 file:py-1 file:text-xs file:font-bold">
-                    @error('image')
-                        <p class="field-error">{{ $message }}</p>
-                    @enderror
-                </div>
-                <div>
-                    <label for="keterangan" class="field-label text-xs">Keterangan Singkat (opsional)</label>
-                    <input id="keterangan" type="text" name="keterangan" maxlength="100" class="field-input bg-white text-sm" placeholder="Contoh: Tampak sudut backdrop utama">
-                </div>
-                <button type="submit" class="w-full rounded-md bg-[#172033] px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
+                @include('admin.studio.partials.image-preview', [
+                    'inputId' => 'image',
+                    'keteranganId' => 'keterangan',
+                    'previewPrefix' => 'edit_studio_img',
+                    'isRequired' => true,
+                    'labelText' => 'Pilih Gambar *',
+                ])
+                <button type="submit" class="w-full rounded-lg bg-[#172033] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#7b2631] cursor-pointer">
                     + Unggah Foto Studio
                 </button>
             </form>
 
-            {{-- Daftar Gambar Studio --}}
-            <div class="space-y-2.5">
-                @forelse ($room->images as $img)
-                    <div class="flex items-center justify-between gap-3 rounded-md border border-slate-200 p-2.5">
-                        <div class="flex items-center gap-3">
-                            <div class="room-placeholder h-12 w-16 shrink-0 overflow-hidden rounded">
-                                <img src="{{ str_starts_with($img->image_url, 'http') ? $img->image_url : asset('storage/' . $img->image_url) }}"
-                                    alt="{{ $img->keterangan ?: $room->nama_room }}" class="h-full w-full object-cover">
-                            </div>
-                            <div>
-                                <p class="text-xs font-bold text-[#172033]">{{ $img->keterangan ?: 'Foto Studio' }}</p>
-                                <p class="font-mono text-[11px] text-slate-400">{{ basename($img->image_url) }}</p>
-                            </div>
+            {{-- Daftar Gambar Studio (Rasio 4:3 sesuai Landing Page) --}}
+            <div class="grid gap-3 sm:grid-cols-2">
+                @forelse ($room->images as $idx => $img)
+                    <div class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
+                        <div class="aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-100">
+                            <img src="{{ str_starts_with($img->image_url, 'http') ? $img->image_url : asset('storage/' . $img->image_url) }}"
+                                alt="{{ $img->keterangan ?: $room->nama_room }}" class="h-full w-full object-cover">
                         </div>
-                        <form method="POST" action="{{ route('admin.studio.images.destroy', [$room->id_room, $img->id_image]) }}"
-                            onsubmit="return confirm('Hapus foto studio ini?');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100">
-                                Hapus
-                            </button>
-                        </form>
+                        <div class="flex items-center justify-between gap-2 p-2.5">
+                            <div class="min-w-0">
+                                <p class="truncate text-xs font-bold text-[#172033]">
+                                    {{ $img->keterangan ?: 'Foto Studio' }}
+                                </p>
+                                <p class="truncate text-[10px] {{ $idx === 0 ? 'font-bold text-[#7b2631]' : 'font-mono text-slate-400' }}">
+                                    {{ $idx === 0 ? 'Foto Utama Beranda' : basename($img->image_url) }}
+                                </p>
+                            </div>
+                            <form method="POST" action="{{ route('admin.studio.images.destroy', [$room->id_room, $img->id_image]) }}"
+                                onsubmit="return confirm('Hapus foto studio ini?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="shrink-0 rounded border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100 cursor-pointer">
+                                    Hapus
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 @empty
-                    <div class="room-placeholder flex h-32 items-center justify-center rounded-md p-4 text-center text-xs font-semibold text-white/90">
-                        Belum ada foto studio yang diunggah (menggunakan Placeholder Visual).
+                    <div class="sm:col-span-2 aspect-[4/3] mx-auto w-full max-w-sm room-placeholder flex items-center justify-center rounded-2xl p-4 text-center text-xs font-semibold text-white/90">
+                        Belum ada foto studio yang diunggah (menggunakan Placeholder Visual 4:3).
                     </div>
                 @endforelse
             </div>

@@ -1,31 +1,22 @@
 @extends('layouts.app')
 @section('title', 'Pilih Frame & Edit Foto — ' . $room->nama_room)
 @section('content')
-<div class="mx-auto max-w-2xl">
-    {{-- Header Identitas Studio --}}
-    <div class="border border-[var(--line)] bg-[#faf7f1] p-6 sm:p-8">
-        <div class="flex items-center justify-between gap-4">
-            <div>
-                <p class="t-label text-[#7b2631]">Layanan Pasca-Sesi Photo Studio</p>
-                <h1 class="t-h2 mt-1">{{ $room->cabang_label }} — {{ $room->nama_room }}</h1>
-                <p class="mt-1 text-sm text-[#5c5549]">{{ $room->jenis_room_label }} · Kapasitas {{ $room->kapasitas }} orang</p>
+<section class="py-8 sm:py-12">
+    <div class="t-wrap">
+        <div class="mx-auto max-w-2xl">
+            {{-- Header Identitas Studio --}}
+            <div class="border border-[var(--line)] bg-[#faf7f1] p-6 sm:p-8">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <p class="t-label text-[#7b2631]">Layanan Pasca-Sesi Photo Studio</p>
+                        <h1 class="t-h2 mt-1">{{ $room->cabang_label }} — {{ $room->nama_room }}</h1>
+                        <p class="mt-1 text-sm text-[#5c5549]">{{ $room->jenis_room_label }} · Kapasitas {{ $room->kapasitas }} orang</p>
+                    </div>
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center border border-[var(--line)] bg-[#e7dfcf] font-serif text-lg font-normal italic text-[#7b2631]">
+                        CP
+                    </div>
+                </div>
             </div>
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center border border-[var(--line)] bg-[#e7dfcf] font-serif text-lg font-normal italic text-[#7b2631]">
-                CP
-            </div>
-        </div>
-
-        @if (!$isInactive)
-            <div class="mt-5 border border-[var(--line)] bg-[#f4efe5] p-4 text-xs leading-relaxed text-[#5c5549]">
-                <p class="font-semibold text-[#1e1b16]">Alur Pemilihan Foto &amp; Template Frame:</p>
-                <ol class="mt-1.5 list-inside list-decimal space-y-1">
-                    <li>Buka tautan <strong>Google Drive</strong> hasil sesi foto Anda (~80 file) dan catat <strong>Kode / Nomor Foto</strong> pilihan Anda.</li>
-                    <li>Klik salah satu <strong>Contoh Template Frame</strong> di bawah (atau pilih <strong>Custom Frame</strong>).</li>
-                    <li>Masukkan <strong>Kode Foto</strong> pada setiap <strong>Slot Foto</strong> (jumlah slot otomatis mengikuti template frame yang Anda pilih).</li>
-                </ol>
-            </div>
-        @endif
-    </div>
 
     @if ($isInactive)
         <div class="mt-6 border border-[var(--line)] bg-[#faf7f1] p-6 text-center sm:p-8">
@@ -74,7 +65,7 @@
             {{-- 1. Data Pelanggan --}}
             <div class="border border-[var(--line)] bg-[#faf7f1] p-6 sm:p-8">
                 <h2 class="t-h3">1. Data Pelanggan</h2>
-                <p class="mt-1 text-xs text-[#5c5549]">Gunakan nomor WhatsApp yang sama dengan saat booking agar sesi Anda otomatis terhubung.</p>
+                <p class="mt-1 text-xs text-[#5c5549]">Gunakan nomor WhatsApp yang dipakai saat booking.</p>
 
                 @if ($prefillSession)
                     <div id="prefill-session-banner" class="mt-4 flex flex-wrap items-center justify-between gap-3 border border-emerald-700/30 bg-emerald-50 px-4 py-3 text-xs text-emerald-950">
@@ -133,8 +124,7 @@
 
             {{-- 2. Pilih Jenis Layanan & Contoh Template Frame --}}
             <div class="border border-[var(--line)] bg-[#faf7f1] p-6 sm:p-8">
-                <h2 class="t-h3">2. Pilih Contoh Template Frame</h2>
-                <p class="mt-1 text-xs text-[#5c5549]">Klik salah satu contoh template frame di bawah atau pilih Custom Frame untuk desain khusus.</p>
+                <h2 class="t-h3">2. Pilih Template Frame</h2>
 
                 <input type="hidden" name="jenis_layanan" id="jenis_layanan" value="{{ $oldJenis }}">
                 <input type="hidden" name="id_frame" id="id_frame" value="{{ $oldFrameId }}">
@@ -143,18 +133,18 @@
                 {{-- Tab Pilihan: Foto + Frame vs Custom Frame --}}
                 <div class="mt-4 grid grid-cols-2 gap-3">
                     <button type="button" data-mode="foto_frame"
-                        class="mode-tab-btn flex flex-col items-start border p-4 text-left transition cursor-pointer {{ $oldJenis === 'foto_frame' ? 'border-[#1e1b16] bg-[#1e1b16] text-[#f4efe5]' : 'border-[var(--line)] bg-[#f4efe5] text-[#1e1b16] hover:border-[#1e1b16]' }}">
+                        class="mode-tab-btn flex flex-col items-start border p-4 text-left transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] cursor-pointer {{ $oldJenis === 'foto_frame' ? 'border-[#1e1b16] bg-[#1e1b16] text-[#f4efe5]' : 'border-[var(--line)] bg-[#f4efe5] text-[#1e1b16] hover:border-[#1e1b16]' }}">
                         <span class="text-xs font-bold uppercase tracking-wider">Foto + Frame</span>
                         <span class="mt-1 text-[11px] {{ $oldJenis === 'foto_frame' ? 'text-[#e7dfcf]' : 'text-[#5c5549]' }}">
-                            Pilih dari Contoh Template Frame Studio
+                            Template Frame Studio
                         </span>
                     </button>
 
                     <button type="button" data-mode="custom_frame"
-                        class="mode-tab-btn flex flex-col items-start border p-4 text-left transition cursor-pointer {{ $oldJenis === 'custom_frame' ? 'border-[#7b2631] bg-[#7b2631] text-[#f4efe5]' : 'border-[var(--line)] bg-[#f4efe5] text-[#1e1b16] hover:border-[#7b2631]' }}">
+                        class="mode-tab-btn flex flex-col items-start border p-4 text-left transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] cursor-pointer {{ $oldJenis === 'custom_frame' ? 'border-[#7b2631] bg-[#7b2631] text-[#f4efe5]' : 'border-[var(--line)] bg-[#f4efe5] text-[#1e1b16] hover:border-[#7b2631]' }}">
                         <span class="text-xs font-bold uppercase tracking-wider">Custom Frame</span>
                         <span class="mt-1 text-[11px] {{ $oldJenis === 'custom_frame' ? 'text-[#e7dfcf]' : 'text-[#5c5549]' }}">
-                            Request desain frame khusus (warna, tema, tulisan)
+                            Desain khusus (warna/tema)
                         </span>
                     </button>
                 </div>
@@ -163,10 +153,9 @@
                 <div id="panel-katalog-frame" class="mt-5 {{ $oldJenis === 'custom_frame' ? 'hidden' : '' }}">
                     @if ($framesList->isEmpty())
                         <p class="border border-[var(--line)] bg-[#f4efe5] p-4 text-xs text-[#5c5549]">
-                            Katalog frame belum tersedia. Silakan tuliskan kode frame yang Anda inginkan pada kolom catatan.
+                            Katalog frame belum tersedia. Tuliskan kode frame di kolom catatan.
                         </p>
                     @else
-                        <label class="field-label mb-2.5">Klik Contoh Template Frame Pilihan Anda:</label>
                         <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
                             @foreach ($framesList as $frame)
                                 @php
@@ -178,13 +167,13 @@
                                     data-frame-code="{{ $frame->kode_frame }}"
                                     data-frame-name="{{ $frame->nama_frame }}"
                                     data-selected="{{ $isSelected ? '1' : '0' }}"
-                                    class="frame-card cursor-pointer border p-3 transition {{ $isSelected ? 'border-[#7b2631] bg-[#e7dfcf] ring-2 ring-[#7b2631]' : 'border-[var(--line)] bg-[#faf7f1] hover:border-[#1e1b16]' }}">
+                                    class="frame-card cursor-pointer border p-3 transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {{ $isSelected ? 'border-[#7b2631] bg-[#e7dfcf] ring-2 ring-[#7b2631]' : 'border-[var(--line)] bg-[#faf7f1] hover:border-[#1e1b16]' }}">
 
-                                    {{-- Gambar Contoh Template Frame --}}
+                                    {{-- Gambar Contoh Template Frame (Bersih tanpa badge menimpa gambar) --}}
                                     <div class="relative mx-auto flex h-44 w-full items-center justify-center overflow-hidden border border-[var(--line)] bg-[#f4efe5] p-2">
                                         @if ($previewUrl)
                                             <img src="{{ $previewUrl }}" alt="Contoh {{ $frame->nama_frame }}"
-                                                class="h-full w-full object-contain">
+                                                class="h-full w-full object-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03]">
                                         @else
                                             <div class="flex h-full w-16 flex-col gap-1 p-1.5" style="background-color: {{ $frame->warna_aksen ?: '#1e1b16' }}">
                                                 @for ($s = 1; $s <= min($frame->jumlah_slot, 4); $s++)
@@ -194,22 +183,24 @@
                                                 @endfor
                                             </div>
                                         @endif
-                                        <span class="absolute right-2 top-2 bg-[#1e1b16] px-2 py-0.5 text-[10px] font-semibold text-[#f4efe5]">
-                                            {{ $frame->jumlah_slot }} Slot
-                                        </span>
                                     </div>
 
                                     <div class="mt-2.5">
-                                        <div class="flex items-center justify-between gap-1">
+                                        <div class="flex items-center justify-between gap-1.5">
                                             <span class="font-mono text-xs font-bold text-[#7b2631]">{{ $frame->kode_frame }}</span>
+                                            <span class="bg-[#1e1b16] px-1.5 py-0.5 text-[10px] font-semibold text-[#f4efe5] tabular-nums">
+                                                {{ $frame->jumlah_slot }} Slot
+                                            </span>
+                                        </div>
+                                        <div class="mt-1 flex items-center justify-between gap-1.5">
+                                            <p class="truncate text-xs font-semibold text-[#1e1b16]">{{ $frame->nama_frame }}</p>
                                             @if ($previewUrl)
                                                 <button type="button" data-preview-src="{{ $previewUrl }}" data-preview-title="{{ $frame->kode_frame }} — {{ $frame->nama_frame }} ({{ $frame->jumlah_slot }} Slot Foto)"
-                                                    class="btn-zoom-frame text-[11px] font-semibold text-[#7b2631] hover:underline cursor-pointer">
-                                                    Perbesar <i class="fa-solid fa-arrow-up-right-from-square ml-0.5 text-[9px]" aria-hidden="true"></i>
+                                                    class="btn-zoom-frame shrink-0 text-[11px] font-semibold text-[#7b2631] hover:underline cursor-pointer">
+                                                    Perbesar
                                                 </button>
                                             @endif
                                         </div>
-                                        <p class="mt-0.5 truncate text-xs font-semibold text-[#1e1b16]">{{ $frame->nama_frame }}</p>
                                     </div>
                                 </div>
                             @endforeach
@@ -220,18 +211,15 @@
                 {{-- Panel B: Pengaturan Jumlah Slot untuk Custom Frame --}}
                 <div id="panel-custom-frame" class="mt-5 space-y-4 {{ $oldJenis === 'custom_frame' ? '' : 'hidden' }}">
                     <div class="border border-[var(--line)] bg-[#f4efe5] p-4">
-                        <label class="field-label text-[#1e1b16]">Berapa Slot Foto yang Diinginkan pada Custom Frame?</label>
+                        <label class="field-label text-[#1e1b16]">Jumlah Slot Foto Custom Frame</label>
                         <div class="mt-2 flex flex-wrap gap-2">
                             @foreach ([1, 2, 3, 4, 6] as $slotOption)
                                 <button type="button" data-custom-slot="{{ $slotOption }}"
-                                    class="custom-slot-btn border px-3.5 py-2 text-xs font-semibold transition cursor-pointer {{ (int) $defaultSlotCount === $slotOption ? 'border-[#7b2631] bg-[#7b2631] text-[#f4efe5]' : 'border-[var(--line)] bg-[#faf7f1] text-[#1e1b16] hover:bg-[#e7dfcf]' }}">
+                                    class="custom-slot-btn border px-3.5 py-2 text-xs font-semibold transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer {{ (int) $defaultSlotCount === $slotOption ? 'border-[#7b2631] bg-[#7b2631] text-[#f4efe5]' : 'border-[var(--line)] bg-[#faf7f1] text-[#1e1b16] hover:bg-[#e7dfcf]' }}">
                                     {{ $slotOption }} Slot Foto
                                 </button>
                             @endforeach
                         </div>
-                        <p class="mt-2 text-xs text-[#5c5549]">
-                            Tuliskan detail warna, konsep, atau teks/ucapan untuk Custom Frame Anda pada bagian Catatan di bawah.
-                        </p>
                     </div>
                 </div>
             </div>
@@ -239,16 +227,11 @@
             {{-- 3. Daftar Kode Foto Sesuai Slot Frame --}}
             <div class="border border-[var(--line)] bg-[#faf7f1] p-6 sm:p-8">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h2 class="t-h3">3. Masukkan Kode Foto per Slot</h2>
-                            <span id="slot-badge-indicator" class="border border-[var(--line)] bg-[#e7dfcf] px-2.5 py-0.5 text-xs font-semibold text-[#7b2631]">
-                                {{ count($oldItems) }} Slot Foto
-                            </span>
-                        </div>
-                        <p id="selected-frame-summary" class="mt-1 text-xs text-[#5c5549]">
-                            Masukkan kode/nomor file foto dari Google Drive (contoh: <code>Kode 1</code>, <code>Kode 2</code>, atau <code>IMG_0012</code>) untuk setiap slot pada contoh frame.
-                        </p>
+                    <div class="flex items-center gap-2">
+                        <h2 class="t-h3">3. Pilih Foto per Slot</h2>
+                        <span id="slot-badge-indicator" class="border border-[var(--line)] bg-[#e7dfcf] px-2.5 py-0.5 text-xs font-semibold text-[#7b2631]">
+                            {{ count($oldItems) }} Slot Foto
+                        </span>
                     </div>
                     <button type="button" id="add-photo-row"
                         class="border border-[var(--line)] bg-[#f4efe5] px-3.5 py-2 text-xs font-semibold text-[#1e1b16] transition hover:bg-[#e7dfcf] cursor-pointer">
@@ -263,14 +246,9 @@
                 @if ($prefillSession && ($sessionHasRawFolder || count($sessionRawPhotos) > 0))
                     <div id="raw-gallery-section" class="mt-5 border border-[var(--line-strong)] bg-[#f4efe5] p-4 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <p class="text-xs font-bold uppercase tracking-wider text-[#7b2631]">
-                                    <i class="fa-solid fa-images mr-1" aria-hidden="true"></i> Galeri Foto Sesi Anda
-                                </p>
-                                <p class="mt-0.5 text-[11px] text-[#5c5549]">
-                                    Klik foto sesi Anda di bawah untuk langsung memasukkannya ke Slot Foto #1, #2, dan seterusnya. Klik lagi untuk membatalkan.
-                                </p>
-                            </div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-[#7b2631]">
+                                <i class="fa-solid fa-images mr-1" aria-hidden="true"></i> Galeri Foto Sesi Anda
+                            </p>
                             <div class="flex items-center gap-2">
                                 <span id="raw-photo-count" class="border border-[var(--line)] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1e1b16] tabular-nums">
                                     {{ count($sessionRawPhotos) }} foto
@@ -392,15 +370,14 @@
         </form>
 
         {{-- Modal Konfirmasi Nomor WhatsApp Sebelum Kirim --}}
-        <div id="submit-confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
-            <div class="relative w-full max-w-md rounded-2xl border border-[var(--line-strong)] bg-[#fbf8f2] p-6 shadow-xl">
+        <div id="submit-confirm-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+            <div class="modal-dialog relative w-full max-w-md rounded-2xl border border-[var(--line-strong)] bg-[#fbf8f2] p-6 shadow-xl">
                 <p class="t-label text-[#7b2631]">Konfirmasi Nomor Tujuan</p>
                 <h3 id="confirm-modal-title" class="t-h3 mt-1">Pastikan nomor WhatsApp sudah benar</h3>
                 <p class="mt-2.5 text-sm leading-relaxed text-[#5c5549]">
                     Hasil edit &amp; tautan foto Anda akan dikirim ke nomor:
                     <strong id="confirm-wa-preview" class="mt-1 block font-mono text-base text-[#1e1b16]">-</strong>
                 </p>
-                <p class="mt-2 text-xs text-[#6b635b]">Apakah nomor WhatsApp di atas sudah benar?</p>
 
                 <div class="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
                     <button type="button" id="confirm-modal-cancel"
@@ -417,11 +394,11 @@
         </div>
 
         {{-- Modal Preview Contoh Template Frame --}}
-        <div id="frame-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
-            <div class="relative max-w-md w-full border border-[var(--line)] bg-[#faf7f1] p-5 shadow-lg">
+        <div id="frame-preview-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="modal-frame-title">
+            <div class="modal-dialog relative max-w-md w-full border border-[var(--line)] bg-[#faf7f1] p-5 shadow-lg">
                 <div class="flex items-center justify-between border-b border-[var(--line)] pb-3">
                     <h3 id="modal-frame-title" class="t-h3 text-sm">Contoh Template Frame</h3>
-                    <button type="button" id="close-frame-modal" class="border border-[var(--line)] bg-[#e7dfcf] px-2.5 py-1 text-xs font-semibold text-[#1e1b16] hover:bg-[#d5cbb8] cursor-pointer">
+                    <button type="button" id="close-frame-modal" class="inline-flex min-h-[36px] items-center border border-[var(--line)] bg-[#e7dfcf] px-3 py-1 text-xs font-semibold text-[#1e1b16] transition hover:bg-[#d5cbb8] cursor-pointer">
                         <i class="fa-solid fa-xmark mr-1" aria-hidden="true"></i> Tutup
                     </button>
                 </div>
@@ -431,7 +408,9 @@
             </div>
         </div>
     @endif
-</div>
+        </div>
+    </div>
+</section>
 @endsection
 
 @push('scripts')
@@ -589,14 +568,18 @@
 
             if (mode === 'foto_frame') {
                 panelKatalog?.classList.remove('hidden');
+                panelKatalog?.classList.add('panel-reveal');
                 panelCustom?.classList.add('hidden');
+                panelCustom?.classList.remove('panel-reveal');
                 const activeCard = document.querySelector('.frame-card[data-selected="1"]') || frameCards[0];
                 if (activeCard) {
                     activeCard.click();
                 }
             } else {
                 panelKatalog?.classList.add('hidden');
+                panelKatalog?.classList.remove('panel-reveal');
                 panelCustom?.classList.remove('hidden');
+                panelCustom?.classList.add('panel-reveal');
                 frameInput.value = '';
             }
         });
@@ -613,13 +596,22 @@
             frameCards.forEach(c => {
                 const selected = c.getAttribute('data-frame-id') === id;
                 c.setAttribute('data-selected', selected ? '1' : '0');
-                c.className = 'frame-card cursor-pointer border p-3 transition ' +
+                c.className = 'frame-card cursor-pointer border p-3 transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ' +
                     (selected ? 'border-[#7b2631] bg-[#e7dfcf] ring-2 ring-[#7b2631]' : 'border-[var(--line)] bg-[#faf7f1] hover:border-[#1e1b16]');
             });
 
             setSlotCount(slots);
         });
     });
+
+    function closeFrameModal() {
+        if (!modal) return;
+        modal.classList.remove('is-open');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }, 180);
+    }
 
     // Zoom contoh gambar template frame
     document.querySelectorAll('.btn-zoom-frame').forEach(btn => {
@@ -632,20 +624,15 @@
                 if (modalTitle) modalTitle.textContent = title || 'Contoh Template Frame';
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
+                requestAnimationFrame(() => modal.classList.add('is-open'));
             }
         });
     });
 
-    closeModalBtn?.addEventListener('click', function () {
-        modal?.classList.add('hidden');
-        modal?.classList.remove('flex');
-    });
+    closeModalBtn?.addEventListener('click', closeFrameModal);
 
     modal?.addEventListener('click', function (e) {
-        if (e.target === modal) {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
+        if (e.target === modal) closeFrameModal();
     });
 
     // Klik jumlah slot pada mode Custom Frame
@@ -862,8 +849,12 @@
     let isConfirmedSubmit = false;
 
     function closeConfirmModal() {
-        confirmModal?.classList.add('hidden');
-        confirmModal?.classList.remove('flex');
+        if (!confirmModal) return;
+        confirmModal.classList.remove('is-open');
+        setTimeout(() => {
+            confirmModal.classList.add('hidden');
+            confirmModal.classList.remove('flex');
+        }, 180);
     }
 
     form?.addEventListener('submit', function (e) {
@@ -873,8 +864,11 @@
         if (confirmPreview && waInput) {
             confirmPreview.textContent = waInput.value.trim() || '-';
         }
-        confirmModal?.classList.remove('hidden');
-        confirmModal?.classList.add('flex');
+        if (confirmModal) {
+            confirmModal.classList.remove('hidden');
+            confirmModal.classList.add('flex');
+            requestAnimationFrame(() => confirmModal.classList.add('is-open'));
+        }
         confirmProceed?.focus();
     });
 
@@ -900,8 +894,9 @@
     });
 
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && confirmModal && !confirmModal.classList.contains('hidden')) {
-            closeConfirmModal();
+        if (e.key === 'Escape') {
+            if (modal && !modal.classList.contains('hidden')) closeFrameModal();
+            if (confirmModal && !confirmModal.classList.contains('hidden')) closeConfirmModal();
         }
     });
 })();

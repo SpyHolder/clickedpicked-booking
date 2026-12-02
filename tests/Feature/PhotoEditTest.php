@@ -331,6 +331,37 @@ class PhotoEditTest extends TestCase
 
         $this->get('/admin/edit-foto')
             ->assertRedirect(route('admin.login'));
+
+        $dashBooking = Booking::create([
+            'kode_booking' => 'BK-DASH01',
+            'nama_pelanggan' => 'Dina Kartika',
+            'no_hp_pelanggan' => '6281999999999',
+            'tanggal_booking' => now()->toDateString(),
+            'status_booking' => BookingStatus::CONFIRMED->value,
+            'total_harga' => 90000,
+        ]);
+
+        BookingDetail::create([
+            'id_booking' => $dashBooking->id_booking,
+            'id_room' => $this->activeRoom->id_room,
+            'tanggal_sesi' => now()->toDateString(),
+            'jam_mulai' => '15:00:00',
+            'jam_selesai' => '15:10:00',
+            'jumlah_orang' => 3,
+            'harga_satuan' => 30000,
+            'harga' => 90000,
+        ]);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Dashboard Studio')
+            ->assertSee('Aktivitas 7 Hari Terakhir')
+            ->assertSee('Jadwal Sesi Terdekat')
+            ->assertSee('BK-DASH01')
+            ->assertSee('Dina Kartika')
+            ->assertSee('1 / 1 Ruang')
+            ->assertSee('Booking Terbaru');
     }
 
     public function test_admin_can_update_studio_pricing_and_durations(): void

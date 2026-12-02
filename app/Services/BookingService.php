@@ -152,10 +152,18 @@ class BookingService
         $bookedSlots = $this->activeDayBookingsQuery($roomId, $date)
             ->get(['jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
 
-        // Generate slot mulai 08:00 sampai 21:00 sesuai interval jeda booking
+        // Generate slot sesuai jam slot cabang (bawaan 08:00 - 21:00) dan interval jeda booking
+        $branch = $room->branchModel();
+        $slotStartStr = preg_match('/^\d{2}:\d{2}$/', (string) $branch?->jam_slot_mulai) ? $branch->jam_slot_mulai : '08:00';
+        $slotEndStr = preg_match('/^\d{2}:\d{2}$/', (string) $branch?->jam_slot_selesai) ? $branch->jam_slot_selesai : '21:00';
+
         $slots = [];
-        $start = Carbon::createFromFormat('H:i', '08:00');
-        $end = Carbon::createFromFormat('H:i', '21:00');
+        $start = Carbon::createFromFormat('H:i', $slotStartStr);
+        $end = Carbon::createFromFormat('H:i', $slotEndStr);
+        if ($end->lte($start)) {
+            $start = Carbon::createFromFormat('H:i', '08:00');
+            $end = Carbon::createFromFormat('H:i', '21:00');
+        }
         $nowTime = now()->format('H:i');
 
         while ($start->copy()->addMinutes($blockingDuration)->lte($end)) {
