@@ -93,13 +93,48 @@
             @enderror
         </div>
 
-        {{-- 4. Kapasitas Maksimal --}}
-        <div>
-            <label for="kapasitas" class="field-label text-xs">Kapasitas Maksimal (Orang) *</label>
-            <input id="kapasitas" class="field-input text-sm" type="number" name="kapasitas" value="{{ old('kapasitas', 4) }}" min="1" max="50" required>
-            @error('kapasitas')
-                <p class="field-error">{{ $message }}</p>
-            @enderror
+        {{-- 4. Kapasitas & Tarif Per Orang --}}
+        <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+                <label for="kapasitas" class="field-label text-xs">Kapasitas Maksimal (Orang) *</label>
+                <input id="kapasitas" class="field-input text-sm" type="number" name="kapasitas" value="{{ old('kapasitas', 8) }}" min="1" max="50" required>
+                @error('kapasitas')
+                    <p class="field-error">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="harga_per_orang" class="field-label text-xs">Tarif per Orang (Rp) *</label>
+                <input id="harga_per_orang" class="field-input text-sm font-bold" type="number" name="harga_per_orang"
+                    value="{{ old('harga_per_orang', $preselectedJenis === 'photo_booth' ? 0 : 30000) }}" min="0" step="1000" required>
+                <p class="mt-1 text-[11px] text-slate-500">Contoh: <code>30000</code> untuk Rp 30.000/orang. Total booking = jumlah peserta × tarif.</p>
+                @error('harga_per_orang')
+                    <p class="field-error">{{ $message }}</p>
+                @enderror
+            </div>
+        </div>
+
+        {{-- 5. Durasi Sesi Foto & Jeda Booking --}}
+        <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+                <label for="durasi_menit" class="field-label text-xs">Durasi Foto Studio (Menit) *</label>
+                <input id="durasi_menit" class="field-input text-sm" type="number" name="durasi_menit"
+                    value="{{ old('durasi_menit', 8) }}" min="1" max="240" required>
+                <p class="mt-1 text-[11px] text-slate-500">Lama sesi pemotretan aktif pelanggan (default: 8 menit).</p>
+                @error('durasi_menit')
+                    <p class="field-error">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="jeda_booking_menit" class="field-label text-xs">Jeda / Blok Booking (Menit) *</label>
+                <input id="jeda_booking_menit" class="field-input text-sm" type="number" name="jeda_booking_menit"
+                    value="{{ old('jeda_booking_menit', 30) }}" min="1" max="240" required>
+                <p class="mt-1 text-[11px] text-slate-500">Total jarak antar slot booking termasuk waktu tunggu/ganti sesi (default: 30 menit).</p>
+                @error('jeda_booking_menit')
+                    <p class="field-error">{{ $message }}</p>
+                @enderror
+            </div>
         </div>
 
         {{-- 5. Deskripsi & Fasilitas --}}

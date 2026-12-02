@@ -353,7 +353,7 @@
             @foreach ($rooms as $idx => $room)
                 @php
                     $isBooth = $room->isPhotoBooth();
-                    $minPrice = $room->packages->where('is_active', true)->min('harga');
+                    $pricePerPerson = $room->pricePerPerson();
                     $firstImage = $room->images->first()->image_url ?? null;
                     $standIn = $standInPhotos[$idx % count($standInPhotos)];
                     $photoUrl = $firstImage
@@ -405,9 +405,13 @@
                                     <span class="font-medium text-[#181715]">Maks. {{ $room->kapasitas }} orang</span>
                                 </div>
                                 <div class="t-row py-1.5 min-h-[34px]">
-                                    <span class="text-[#6b6255]">{{ $isBooth ? 'Sistem' : 'Tarif Sesi' }}</span>
+                                    <span class="text-[#6b6255]">{{ $isBooth ? 'Sistem' : 'Tarif per Orang' }}</span>
                                     <span class="font-bold {{ $isBooth ? 'text-[#181715]' : 'text-[#d94b38]' }}">
-                                        {{ $isBooth ? 'Pilih frame di PC booth' : ($minPrice ? 'Mulai Rp ' . number_format($minPrice, 0, ',', '.') : 'Tersedia paket') }}
+                                        @if ($isBooth)
+                                            {{ $pricePerPerson > 0 ? 'Rp ' . number_format($pricePerPerson, 0, ',', '.') . ' / org (Walk-In)' : 'Pilih frame di PC booth' }}
+                                        @else
+                                            Rp {{ number_format($pricePerPerson, 0, ',', '.') }} / org · {{ $room->sessionDurationMenit() }} mnt
+                                        @endif
                                     </span>
                                 </div>
                             </div>

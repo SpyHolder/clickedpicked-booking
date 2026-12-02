@@ -66,15 +66,18 @@
                     </div>
                     @if ($firstDetail)
                         <div class="t-row">
-                            <span class="text-[#5c5549]">Studio &amp; Paket</span>
+                            <span class="text-[#5c5549]">Studio &amp; Peserta</span>
                             <strong class="font-medium text-[#1e1b16]">
-                                {{ $firstDetail->room?->nama_room }} ({{ $firstDetail->package?->tipe_harga }})
+                                {{ $firstDetail->room?->nama_room }} ({{ $firstDetail->jumlah_orang }} orang)
                             </strong>
                         </div>
                         <div class="t-row">
-                            <span class="text-[#5c5549]">Jadwal Sesi</span>
+                            <span class="text-[#5c5549]">Jadwal Sesi Foto</span>
                             <strong class="font-medium text-[#1e1b16]">
-                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ $firstDetail->jam_mulai }} – {{ $firstDetail->jam_selesai }} WIB
+                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr((string) $firstDetail->jam_selesai, 0, 5) }} WIB
+                                @if ($firstDetail->jam_blok_selesai && substr((string) $firstDetail->jam_blok_selesai, 0, 5) !== substr((string) $firstDetail->jam_selesai, 0, 5))
+                                    <span class="block text-xs font-normal text-[#5c5549]">Sesi {{ $firstDetail->room?->sessionDurationMenit() ?? 8 }} mnt · jeda blok s/d {{ substr((string) $firstDetail->jam_blok_selesai, 0, 5) }} WIB</span>
+                                @endif
                             </strong>
                         </div>
                     @endif

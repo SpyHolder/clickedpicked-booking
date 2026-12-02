@@ -3,14 +3,16 @@
 @section('content')
 @php
     $selectedRoomId = old('id_room', request()->query('room'));
-    $selectedPackageId = old('id_package', request()->query('package'));
-    $packagesByRoom = $rooms->mapWithKeys(function ($r) {
+    $roomsMeta = $rooms->mapWithKeys(function ($r) {
         return [
-            $r->id_room => ($r->packages ?? collect())->map(fn ($p) => [
-                'id' => $p->id_package,
-                'label' => $p->tipe_harga . ' (' . $p->durasi_menit . ' menit) — Rp ' . number_format($p->harga, 0, ',', '.'),
-                'benefit' => $p->deskripsi_benefit,
-            ])->values(),
+            $r->id_room => [
+                'name' => $r->cabang_label . ' — ' . $r->nama_room,
+                'price' => (int) $r->pricePerPerson(),
+                'price_formatted' => number_format($r->pricePerPerson(), 0, ',', '.'),
+                'kapasitas' => (int) $r->kapasitas,
+                'durasi' => $r->sessionDurationMenit(),
+                'jeda' => $r->slotIntervalMenit(),
+            ],
         ];
     });
 @endphp
@@ -26,7 +28,7 @@
                 <p class="t-label text-[#7b2631] font-medium">Langkah 1 dari 4 · Reservasi Photo Studio</p>
                 <h1 class="t-h2 mt-1">Formulir pemesanan sesi</h1>
                 <p class="mt-2 t-body text-[#5c5549]">
-                    Lengkapi identitas pemesan dan pilih ruangan studio beserta paket durasi sesi foto.
+                    Lengkapi identitas pemesan dan pilih ruangan Photo Studio. Tarif dihitung per orang sesuai jumlah peserta yang diisi pada langkah berikutnya.
                 </p>
 
                 <form method="POST" action="{{ route('booking.step1') }}" class="mt-8 space-y-5" id="step1-form">
@@ -67,11 +69,11 @@
 
                     <div class="border-t border-[var(--line)] pt-5">
                         <label for="id_room" class="field-label">Ruangan Photo Studio</label>
-                        <select class="field-input" name="id_room" id="id_room" required>
+                        <select class="field-input tabular-nums" name="id_room" id="id_room" required>
                             <option value="">Pilih ruangan studio</option>
                             @foreach ($rooms as $room)
                                 <option value="{{ $room->id_room }}" @selected((string) $selectedRoomId === (string) $room->id_room)>
-                                    {{ $room->cabang_label }} — {{ $room->nama_room }} ({{ $room->jenis_room_label }} · Maks. {{ $room->kapasitas }} orang)
+                                    {{ $room->cabang_label }} — {{ $room->nama_room }} (Rp {{ number_format($room->pricePerPerson(), 0, ',', '.') }}/orang · Maks. {{ $room->kapasitas }} org)
                                 </option>
                             @endforeach
                         </select>
@@ -80,15 +82,16 @@
                         @enderror
                     </div>
 
-                    <div>
-                        <label for="id_package" class="field-label">Paket durasi sesi</label>
-                        <select class="field-input tabular-nums" name="id_package" id="id_package" required>
-                            <option value="">Pilih ruangan studio terlebih dahulu</option>
-                        </select>
-                        <p id="package-benefit-hint" class="mt-2 text-xs font-medium text-[#7b2631]"></p>
-                        @error('id_package')
-                            <p class="field-error" role="alert">{{ $message }}</p>
-                        @enderror
+                    {{-- Ringkasan Tarif & Ketentuan Studio Terpilih --}}
+                    <div id="room-pricing-preview" class="hidden border border-[var(--line)] ground-surface p-4 text-sm tabular-nums space-y-2">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--line)] pb-2">
+                            <span class="t-label text-[#7b2631] font-medium" id="preview-room-name">Studio</span>
+                            <span class="font-semibold text-[#1e1b16]" id="preview-room-price">Rp 0 / orang</span>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5c5549]">
+                            <span id="preview-room-duration">Durasi foto &amp; jeda blok</span>
+                            <span id="preview-room-capacity">Kapasitas</span>
+                        </div>
                     </div>
 
                     <div class="pt-3">
@@ -107,66 +110,34 @@
 @push('scripts')
 <script>
 (function () {
-    const packagesMap = @json($packagesByRoom);
-    const initialPackageId = @json((string) $selectedPackageId);
+    const roomsMeta = @json($roomsMeta);
     const roomSelect = document.querySelector('#id_room');
-    const packageSelect = document.querySelector('#id_package');
-    const benefitHint = document.querySelector('#package-benefit-hint');
+    const previewBox = document.querySelector('#room-pricing-preview');
+    const previewName = document.querySelector('#preview-room-name');
+    const previewPrice = document.querySelector('#preview-room-price');
+    const previewDuration = document.querySelector('#preview-room-duration');
+    const previewCapacity = document.querySelector('#preview-room-capacity');
 
-    async function loadPackagesForRoom(roomId, preselectId = '') {
-        packageSelect.innerHTML = '<option value="">Memuat paket...</option>';
-        benefitHint.textContent = '';
-
-        if (!roomId) {
-            packageSelect.innerHTML = '<option value="">Pilih ruangan studio terlebih dahulu</option>';
+    function updateRoomPreview(roomId) {
+        const meta = roomsMeta[roomId];
+        if (!meta || !previewBox) {
+            previewBox?.classList.add('hidden');
             return;
         }
 
-        const localList = packagesMap[roomId];
-        if (Array.isArray(localList) && localList.length > 0) {
-            packageSelect.innerHTML = '<option value="">Pilih paket sesi</option>';
-            localList.forEach(pkg => {
-                const opt = new Option(pkg.label, pkg.id);
-                opt.dataset.benefit = pkg.benefit || '';
-                if (String(pkg.id) === String(preselectId)) {
-                    opt.selected = true;
-                    if (pkg.benefit) benefitHint.textContent = 'Fasilitas paket: ' + pkg.benefit;
-                }
-                packageSelect.add(opt);
-            });
-            return;
-        }
-
-        try {
-            const response = await fetch(`/studio/${roomId}`);
-            packageSelect.innerHTML = '<option value="">Pilih paket sesi</option>';
-            if (response.ok) {
-                const html = await response.text();
-                const doc = new DOMParser().parseFromString(html, 'text/html');
-                doc.querySelectorAll('[data-package-id]').forEach(item => {
-                    const opt = new Option(item.dataset.packageName, item.dataset.packageId);
-                    if (String(item.dataset.packageId) === String(preselectId)) {
-                        opt.selected = true;
-                    }
-                    packageSelect.add(opt);
-                });
-            }
-        } catch (e) {
-            packageSelect.innerHTML = '<option value="">Gagal memuat paket</option>';
-        }
+        previewName.textContent = meta.name;
+        previewPrice.textContent = `Rp ${meta.price_formatted} / orang`;
+        previewDuration.textContent = `Sesi foto ${meta.durasi} menit · jeda blok booking ${meta.jeda} menit`;
+        previewCapacity.textContent = `1 – ${meta.kapasitas} orang (privat)`;
+        previewBox.classList.remove('hidden');
     }
 
     roomSelect?.addEventListener('change', function () {
-        loadPackagesForRoom(this.value, '');
-    });
-
-    packageSelect?.addEventListener('change', function () {
-        const selectedOpt = this.options[this.selectedIndex];
-        benefitHint.textContent = selectedOpt?.dataset?.benefit ? 'Fasilitas paket: ' + selectedOpt.dataset.benefit : '';
+        updateRoomPreview(this.value);
     });
 
     if (roomSelect?.value) {
-        loadPackagesForRoom(roomSelect.value, initialPackageId);
+        updateRoomPreview(roomSelect.value);
     }
 })();
 </script>

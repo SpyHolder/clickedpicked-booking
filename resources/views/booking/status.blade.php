@@ -115,16 +115,25 @@
                         <span class="text-[#5c5549]">Ruang Studio</span>
                         <strong class="font-medium text-[#1e1b16]">{{ $firstDetail->room?->nama_room ?? '-' }}</strong>
                     </div>
-                    <div class="t-row">
-                        <span class="text-[#5c5549]">Paket &amp; Durasi</span>
-                        <strong class="font-medium text-[#1e1b16]">
-                            {{ $firstDetail->package?->tipe_harga ?? '-' }} ({{ $firstDetail->package?->durasi_menit ?? '-' }} menit)
-                        </strong>
-                    </div>
+                    @if ($firstDetail->harga_satuan !== null)
+                        <div class="t-row">
+                            <span class="text-[#5c5549]">Tarif &amp; Ketentuan</span>
+                            <strong class="font-medium text-[#1e1b16]">
+                                Rp {{ number_format($firstDetail->harga_satuan, 0, ',', '.') }} / orang · Sesi {{ $firstDetail->room?->sessionDurationMenit() ?? 8 }} mnt (jeda {{ $firstDetail->room?->slotIntervalMenit() ?? 30 }} mnt)
+                            </strong>
+                        </div>
+                    @elseif ($firstDetail->package)
+                        <div class="t-row">
+                            <span class="text-[#5c5549]">Paket &amp; Durasi</span>
+                            <strong class="font-medium text-[#1e1b16]">
+                                {{ $firstDetail->package->tipe_harga }} ({{ $firstDetail->package->durasi_menit }} menit)
+                            </strong>
+                        </div>
+                    @endif
                     <div class="t-row">
                         <span class="text-[#5c5549]">Tanggal &amp; Jam Sesi</span>
                         <strong class="font-medium text-[#1e1b16]">
-                            {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ $firstDetail->jam_mulai }} – {{ $firstDetail->jam_selesai }} WIB
+                            {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr((string) $firstDetail->jam_selesai, 0, 5) }} WIB
                         </strong>
                     </div>
                     <div class="t-row">

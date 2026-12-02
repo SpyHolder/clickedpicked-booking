@@ -117,7 +117,7 @@
                             @if ($firstDetail)
                                 <span class="block font-bold text-[#172033]">{{ $firstDetail->room?->nama_room ?? 'Studio' }}</span>
                                 <span class="block text-xs text-slate-500">
-                                    {{ $firstDetail->tanggal_sesi?->format('d M Y') }} · {{ $firstDetail->jam_mulai }} - {{ $firstDetail->jam_selesai }}
+                                    {{ $firstDetail->tanggal_sesi?->format('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} - {{ substr((string) $firstDetail->jam_selesai, 0, 5) }}
                                 </span>
                             @else
                                 <span class="text-xs text-slate-500">{{ $booking->tanggal_booking?->format('d M Y') }}</span>

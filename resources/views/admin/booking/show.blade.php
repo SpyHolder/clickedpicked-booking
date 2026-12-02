@@ -64,10 +64,19 @@
                                 </span>
                             </div>
                             <p class="mt-1 text-xs text-slate-600">
-                                Paket: {{ $detail->package->tipe_harga ?? '-' }} ({{ $detail->package->durasi_menit ?? '-' }} menit)
+                                @if ($detail->harga_satuan !== null)
+                                    Tarif: {{ $detail->jumlah_orang }} orang × Rp {{ number_format($detail->harga_satuan, 0, ',', '.') }} = <strong class="text-[#172033]">Rp {{ number_format($detail->harga, 0, ',', '.') }}</strong>
+                                @elseif ($detail->package)
+                                    Paket: {{ $detail->package->tipe_harga }} ({{ $detail->package->durasi_menit }} menit)
+                                @else
+                                    Total Sesi: Rp {{ number_format($detail->harga, 0, ',', '.') }}
+                                @endif
                             </p>
                             <p class="mt-1 text-xs font-bold text-[#172033]">
-                                {{ $detail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ $detail->jam_mulai }} – {{ $detail->jam_selesai }} WIB
+                                {{ $detail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $detail->jam_mulai, 0, 5) }} – {{ substr((string) $detail->jam_selesai, 0, 5) }} WIB
+                                @if ($detail->jam_blok_selesai && substr((string) $detail->jam_blok_selesai, 0, 5) !== substr((string) $detail->jam_selesai, 0, 5))
+                                    <span class="font-normal text-slate-500">(blok s/d {{ substr((string) $detail->jam_blok_selesai, 0, 5) }} WIB)</span>
+                                @endif
                             </p>
                         </div>
                     @endforeach

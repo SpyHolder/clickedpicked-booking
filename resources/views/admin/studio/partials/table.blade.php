@@ -6,7 +6,7 @@
                     <th class="whitespace-nowrap px-4 py-3">Nama Ruangan</th>
                     <th class="whitespace-nowrap px-4 py-3">Jenis Ruangan</th>
                     <th class="whitespace-nowrap px-4 py-3">Kapasitas</th>
-                    <th class="whitespace-nowrap px-4 py-3">Paket Sesi</th>
+                    <th class="whitespace-nowrap px-4 py-3">Tarif &amp; Durasi Sesi</th>
                     <th class="whitespace-nowrap px-4 py-3">Status</th>
                     <th class="whitespace-nowrap px-4 py-3 text-right">Aksi Manajemen</th>
                 </tr>
@@ -16,7 +16,7 @@
                     @php
                         $isActive = $room->status->value === 'aktif';
                         $isBooth = $room->isPhotoBooth();
-                        $packageCount = $room->packages->where('is_active', true)->count();
+                        $pricePerPerson = $room->pricePerPerson();
                     @endphp
                     <tr class="hover:bg-slate-50/70">
                         <td class="px-4 py-3.5 align-middle">
@@ -53,13 +53,15 @@
                             <span class="font-bold text-[#172033]">{{ $room->kapasitas }} Orang</span>
                         </td>
                         <td class="whitespace-nowrap px-4 py-3.5 align-middle">
-                            @if ($isBooth)
-                                <span class="text-xs text-slate-400">Pilih di Layar PC</span>
+                            @if ($pricePerPerson > 0)
+                                <p class="font-black text-[#7b2631]">Rp {{ number_format($pricePerPerson, 0, ',', '.') }} <span class="text-[11px] font-semibold text-slate-500">/ orang</span></p>
                             @else
-                                <a href="{{ route('admin.studio.packages', $room->id_room) }}"
-                                    class="inline-flex items-center gap-1 rounded bg-[#f3f0e8] px-2.5 py-1 text-xs font-bold text-[#7b2631] hover:bg-[#cbbb9e]/50">
-                                    <i class="fa-solid fa-tags text-[10px]"></i> {{ $packageCount }} Paket Aktif
-                                </a>
+                                <p class="text-xs font-semibold text-slate-500">Belum disetel (Rp 0)</p>
+                            @endif
+                            @if ($isBooth)
+                                <p class="mt-0.5 text-[11px] text-slate-400">Walk-In · Pilih di layar PC</p>
+                            @else
+                                <p class="mt-0.5 text-[11px] text-slate-500">Sesi {{ $room->sessionDurationMenit() }} menit · Jeda {{ $room->slotIntervalMenit() }} menit</p>
                             @endif
                         </td>
                         <td class="whitespace-nowrap px-4 py-3.5 align-middle">
@@ -70,15 +72,9 @@
                         <td class="whitespace-nowrap px-4 py-3.5 text-right align-middle">
                             <div class="inline-flex items-center gap-1.5">
                                 <a class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#172033] hover:bg-slate-50"
-                                    href="{{ route('admin.studio.edit', $room->id_room) }}" title="Edit Info & Galeri Foto">
+                                    href="{{ route('admin.studio.edit', $room->id_room) }}" title="Edit Tarif, Durasi & Galeri Foto">
                                     <i class="fa-solid fa-pen-to-square mr-1 text-slate-500"></i> Edit
                                 </a>
-                                @if (!$isBooth)
-                                    <a class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#172033] hover:bg-slate-50"
-                                        href="{{ route('admin.studio.packages', $room->id_room) }}" title="Kelola Paket Harga">
-                                        <i class="fa-solid fa-tags mr-1 text-slate-500"></i> Paket
-                                    </a>
-                                @endif
                                 <a class="rounded-md bg-[#cbbb9e] px-2.5 py-1.5 text-xs font-bold text-[#172033] hover:bg-[#b9a688]"
                                     href="{{ route('admin.studio.qr', $room->id_room) }}" title="QR Code Edit Foto">
                                     <i class="fa-solid fa-qrcode mr-1 text-slate-700"></i> QR

@@ -39,9 +39,12 @@
                     </div>
                     @if ($firstDetail)
                         <div class="mt-3 flex flex-wrap justify-between gap-2 text-sm text-[#5c5549]">
-                            <span>{{ $firstDetail->room?->nama_room ?? 'Studio' }}</span>
+                            <span>
+                                {{ $firstDetail->room?->nama_room ?? 'Studio' }} ·
+                                {{ $firstDetail->jumlah_orang }} orang × Rp {{ number_format($firstDetail->harga_satuan ?? ($firstDetail->harga / max(1, $firstDetail->jumlah_orang)), 0, ',', '.') }}
+                            </span>
                             <span class="font-medium text-[#1e1b16]">
-                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ $firstDetail->jam_mulai }} – {{ $firstDetail->jam_selesai }} WIB
+                                {{ $firstDetail->tanggal_sesi?->translatedFormat('d M Y') }} · {{ substr((string) $firstDetail->jam_mulai, 0, 5) }} – {{ substr((string) $firstDetail->jam_selesai, 0, 5) }} WIB
                             </span>
                         </div>
                     @endif

@@ -101,6 +101,12 @@
                     </p>
 
                     <div class="t-rows mt-6 tabular-nums">
+                        @if ($room->pricePerPerson() > 0)
+                            <div class="t-row">
+                                <span class="text-[#5c5549]">Tarif</span>
+                                <span class="font-semibold text-[#7b2631]">Rp {{ number_format($room->pricePerPerson(), 0, ',', '.') }} / orang</span>
+                            </div>
+                        @endif
                         <div class="t-row">
                             <span class="text-[#5c5549]">Senin – Kamis</span>
                             <span class="font-medium text-[#1e1b16]">13.00 – 22.00 WIB</span>
@@ -121,54 +127,45 @@
                         <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
                     </a>
                 @else
-                    <p class="t-label text-[#7b2631] font-medium">Pilihan paket sesi · {{ $room->nama_room }}</p>
-                    <h2 class="t-h2 mt-1">Paket dan durasi sesi</h2>
+                    <p class="t-label text-[#7b2631] font-medium">Tarif &amp; ketentuan sesi · {{ $room->nama_room }}</p>
+                    <h2 class="t-h2 mt-1">Hitung tarif per orang</h2>
                     <p class="mt-2 text-sm text-[#5c5549]">
-                        Pilih salah satu paket di bawah untuk melanjutkan ke penguncian jadwal sesi online.
+                        Tidak memakai sistem paket. Biaya sesi dihitung berdasarkan jumlah peserta yang hadir dan ruangan terkunci privat untuk grup Anda.
                     </p>
 
-                    <div class="mt-6 space-y-4">
-                        @forelse ($room->packages->where('is_active', true) as $package)
-                            <div class="t-card-link bg-[#faf7f1] p-5"
-                                data-package-id="{{ $package->id_package }}"
-                                data-package-name="{{ $package->tipe_harga }} ({{ $package->durasi_menit }} menit) - Rp {{ number_format($package->harga, 0, ',', '.') }}">
-                                <div class="flex items-baseline justify-between gap-4 border-b border-[var(--line)] pb-3 tabular-nums">
-                                    <div>
-                                        <span class="t-label font-medium text-[#7b2631]">Durasi {{ $package->durasi_menit }} menit</span>
-                                        <h3 class="t-h3 mt-0.5">{{ $package->tipe_harga }}</h3>
-                                    </div>
-                                    <div class="text-right">
-                                        <span class="t-label">Tarif</span>
-                                        <p class="text-xl font-semibold text-[#1e1b16]">
-                                            Rp {{ number_format($package->harga, 0, ',', '.') }}
-                                        </p>
-                                    </div>
-                                </div>
+                    <div class="mt-6 bg-[#faf7f1] border border-[var(--line)] p-6 tabular-nums">
+                        <div class="flex items-baseline justify-between gap-4 border-b border-[var(--line)] pb-4">
+                            <span class="t-label font-medium text-[#7b2631]">Tarif per Orang</span>
+                            <p class="font-serif text-3xl text-[#1e1b16]">
+                                Rp {{ number_format($room->pricePerPerson(), 0, ',', '.') }}
+                            </p>
+                        </div>
 
-                                @if ($package->deskripsi_benefit)
-                                    <p class="mt-3 text-sm leading-relaxed text-[#5c5549]">
-                                        {{ $package->deskripsi_benefit }}
-                                    </p>
-                                @endif
+                        <div class="t-rows mt-4 text-sm">
+                            <div class="t-row py-2.5 min-h-[38px]">
+                                <span class="text-[#5c5549]">Jumlah Peserta</span>
+                                <span class="font-medium text-[#1e1b16]">1 – {{ $room->kapasitas }} orang (privat)</span>
+                            </div>
+                            <div class="t-row py-2.5 min-h-[38px]">
+                                <span class="text-[#5c5549]">Durasi Foto Studio</span>
+                                <span class="font-medium text-[#1e1b16]">{{ $room->sessionDurationMenit() }} menit</span>
+                            </div>
+                            <div class="t-row py-2.5 min-h-[38px]">
+                                <span class="text-[#5c5549]">Jeda Antar Booking</span>
+                                <span class="font-medium text-[#1e1b16]">{{ $room->slotIntervalMenit() }} menit (termasuk waktu tunggu)</span>
+                            </div>
+                            <div class="t-row py-2.5 min-h-[38px]">
+                                <span class="text-[#5c5549]">Hasil &amp; Layanan</span>
+                                <span class="font-medium text-[#1e1b16] text-right">Google Drive + Pilih / Custom Frame</span>
+                            </div>
+                        </div>
 
-                                <a href="{{ route('booking.wizard', ['room' => $room->id_room, 'package' => $package->id_package]) }}"
-                                    class="t-btn t-btn-secondary w-full mt-4 text-sm min-h-[42px]">
-                                    <span>Pilih Paket Ini</span>
-                                    <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
-                                </a>
-                            </div>
-                        @empty
-                            <div class="border border-[var(--line)] bg-[#faf7f1] p-6 text-center text-sm text-[#5c5549]">
-                                Paket belum tersedia untuk studio ini.
-                            </div>
-                        @endforelse
+                        <a href="{{ route('booking.wizard', ['room' => $room->id_room]) }}"
+                            class="t-btn t-btn-primary w-full mt-6">
+                            <span>Booking {{ $room->nama_room }} Sekarang</span>
+                            <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
+                        </a>
                     </div>
-
-                    <a href="{{ route('booking.wizard', ['room' => $room->id_room]) }}"
-                        class="t-btn t-btn-primary w-full mt-6">
-                        <span>Pesan {{ $room->nama_room }} Sekarang</span>
-                        <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
-                    </a>
                 @endif
             </div>
 
