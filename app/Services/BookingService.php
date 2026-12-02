@@ -6,7 +6,7 @@ use App\Enums\BookingStatus;
 use App\Enums\RoomStatus;
 use App\Models\Booking;
 use App\Models\BookingDetail;
-use App\Models\RoomPackage;
+use App\Models\Room;
 use App\Utils\PhoneNormalizer;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -42,27 +42,30 @@ class BookingService
     public function lockSlotAndCreateBooking(array $draft, array $slotData): array
     {
         return DB::transaction(function () use ($draft, $slotData) {
-            $package = RoomPackage::with('room')
-                ->where('id_package', $draft['id_package'])
-                ->where('id_room', $draft['id_room'])
-                ->where('is_active', true)
+            $room = Room::where('id_room', $draft['id_room'])
+                ->where('status', RoomStatus::AKTIF)
                 ->first();
 
-            if (!$package || !$package->room || $package->room->status !== RoomStatus::AKTIF || $package->room->isPhotoBooth()) {
-                return ['success' => false, 'message' => 'Studio atau paket tidak ditemukan atau tidak aktif', 'booking' => null];
+            if (!$room || $room->isPhotoBooth()) {
+                return ['success' => false, 'message' => 'Studio tidak ditemukan atau tidak aktif', 'booking' => null];
             }
 
-            if ((int) ($slotData['jumlah_orang'] ?? 0) > (int) $package->room->kapasitas) {
-                return ['success' => false, 'message' => "Jumlah peserta maksimal {$package->room->kapasitas} orang sesuai kapasitas studio.", 'booking' => null];
+            $jumlahOrang = (int) ($slotData['jumlah_orang'] ?? 0);
+            if ($jumlahOrang < 1) {
+                return ['success' => false, 'message' => 'Jumlah peserta minimal 1 orang.', 'booking' => null];
+            }
+
+            if ($jumlahOrang > (int) $room->kapasitas) {
+                return ['success' => false, 'message' => "Jumlah peserta maksimal {$room->kapasitas} orang sesuai kapasitas studio.", 'booking' => null];
             }
 
             $tanggalSesi = $slotData['tanggal_sesi'];
             $jamMulai = $slotData['jam_mulai'];
-            $jamSelesai = Carbon::createFromFormat('H:i', $jamMulai)
-                ->addMinutes($package->durasi_menit)
-                ->format('H:i');
+            $startCarbon = Carbon::createFromFormat('H:i', $jamMulai);
+            $jamSelesai = $startCarbon->copy()->addMinutes($room->sessionDurationMenit())->format('H:i');
+            $jamBlokSelesai = $startCarbon->copy()->addMinutes($room->blockingDurationMenit())->format('H:i');
 
-            if ($jamMulai < '08:00' || $jamSelesai > '21:00') {
+            if ($jamMulai < '08:00' || $jamBlokSelesai > '21:00') {
                 return ['success' => false, 'message' => 'Jam sesi harus berada dalam jam operasional studio (08:00 - 21:00).', 'booking' => null];
             }
 
@@ -70,8 +73,8 @@ class BookingService
                 return ['success' => false, 'message' => 'Jam sesi yang dipilih sudah terlewat untuk hari ini.', 'booking' => null];
             }
 
-            // Cek bentrok dengan lockForUpdate (PRD 7.1.5)
-            $conflict = BookingDetail::where('id_room', $draft['id_room'])
+            // Cek bentrok blok penuh (jeda antar booking) dengan lockForUpdate
+            $activeBookingsForDay = BookingDetail::where('id_room', $draft['id_room'])
                 ->where('tanggal_sesi', $tanggalSesi)
                 ->whereHas('booking', function ($q) {
                     $q->whereIn('status_booking', [
@@ -80,16 +83,14 @@ class BookingService
                     ]);
                 })
                 ->lockForUpdate()
-                ->where(function ($q) use ($jamMulai, $jamSelesai) {
-                    // PRD 7.1.5: bentrok jika existing.mulai < new.selesai AND existing.selesai > new.mulai
-                    $q->where('jam_mulai', '<', $jamSelesai)
-                      ->where('jam_selesai', '>', $jamMulai);
-                })
-                ->exists();
+                ->get(['id_detail', 'jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
 
-            if ($conflict) {
+            if ($this->hasTimeConflict($activeBookingsForDay, $jamMulai, $jamBlokSelesai)) {
                 return ['success' => false, 'message' => 'Slot sudah terisi. Silakan pilih slot lain.', 'booking' => null];
             }
+
+            $hargaSatuan = $room->pricePerPerson();
+            $totalHarga = round($hargaSatuan * $jumlahOrang, 2);
 
             // Buat booking
             $booking = Booking::create([
@@ -99,19 +100,21 @@ class BookingService
                 'email_pelanggan' => $draft['email_pelanggan'] ?? null,
                 'tanggal_booking' => now()->toDateString(),
                 'status_booking' => BookingStatus::PENDING->value,
-                'total_harga' => $package->harga,
+                'total_harga' => $totalHarga,
             ]);
 
             // Buat booking detail
             BookingDetail::create([
                 'id_booking' => $booking->id_booking,
-                'id_room' => $draft['id_room'],
-                'id_package' => $draft['id_package'],
+                'id_room' => $room->id_room,
+                'id_package' => null,
                 'tanggal_sesi' => $tanggalSesi,
                 'jam_mulai' => $jamMulai,
                 'jam_selesai' => $jamSelesai,
-                'jumlah_orang' => $slotData['jumlah_orang'],
-                'harga' => $package->harga,
+                'jam_blok_selesai' => $jamBlokSelesai,
+                'jumlah_orang' => $jumlahOrang,
+                'harga_satuan' => $hargaSatuan,
+                'harga' => $totalHarga,
             ]);
 
             return ['success' => true, 'message' => 'Booking berhasil dibuat', 'booking' => $booking];
@@ -119,13 +122,18 @@ class BookingService
     }
 
     /**
-     * Ambil slot yang tersedia untuk studio, paket, dan tanggal tertentu (PRD 7.1.2).
-     * Mengembalikan JSON slot kosong.
+     * Ambil slot yang tersedia untuk studio dan tanggal tertentu (PRD 7.1.2).
+     * Mengembalikan JSON slot kosong berdasarkan durasi sesi foto & jeda blok antar booking.
      */
-    public function getAvailableSlots(int $roomId, int $packageId, string $date): array
+    public function getAvailableSlots(int $roomId, string $date): array
     {
-        $package = RoomPackage::find($packageId);
-        if (!$package) return [];
+        $room = Room::where('id_room', $roomId)
+            ->where('status', RoomStatus::AKTIF)
+            ->first();
+
+        if (!$room || $room->isPhotoBooth()) {
+            return [];
+        }
 
         $today = now()->toDateString();
         $maxDate = now()->addDays(90)->toDateString();
@@ -133,7 +141,9 @@ class BookingService
             return [];
         }
 
-        $durasiMenit = $package->durasi_menit;
+        $sessionDuration = $room->sessionDurationMenit();
+        $slotInterval = $room->slotIntervalMenit();
+        $blockingDuration = $room->blockingDurationMenit();
 
         // Slot booking yang sudah ada (pending/confirmed)
         $bookedSlots = BookingDetail::where('id_room', $roomId)
@@ -144,49 +154,41 @@ class BookingService
                     BookingStatus::CONFIRMED->value,
                 ]);
             })
-            ->select('jam_mulai', 'jam_selesai')
-            ->get()
-            ->toArray();
+            ->get(['jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
 
-        // Generate slot mulai 08:00 sampai 21:00
+        // Generate slot mulai 08:00 sampai 21:00 sesuai interval jeda booking
         $slots = [];
         $start = Carbon::createFromFormat('H:i', '08:00');
         $end = Carbon::createFromFormat('H:i', '21:00');
         $nowTime = now()->format('H:i');
 
-        while ($start->copy()->addMinutes($durasiMenit)->lte($end)) {
+        while ($start->copy()->addMinutes($blockingDuration)->lte($end)) {
             $slotStart = $start->format('H:i');
-            $slotEnd = $start->copy()->addMinutes($durasiMenit)->format('H:i');
+            $slotSessionEnd = $start->copy()->addMinutes($sessionDuration)->format('H:i');
+            $slotBlockEnd = $start->copy()->addMinutes($blockingDuration)->format('H:i');
 
-            // Cek apakah jam sudah terlewat hari ini atau bentrok
-            $isAvailable = !($date === $today && $slotStart <= $nowTime);
-            if ($isAvailable) {
-                foreach ($bookedSlots as $booked) {
-                    if ($slotStart < $booked['jam_selesai'] && $slotEnd > $booked['jam_mulai']) {
-                        $isAvailable = false;
-                        break;
-                    }
-                }
-            }
+            $isAvailable = !($date === $today && $slotStart <= $nowTime)
+                && !$this->hasTimeConflict($bookedSlots, $slotStart, $slotBlockEnd);
 
             $slots[] = [
                 'jam_mulai' => $slotStart,
-                'jam_selesai' => $slotEnd,
+                'jam_selesai' => $slotSessionEnd,
+                'jam_blok_selesai' => $slotBlockEnd,
                 'available' => $isAvailable,
             ];
 
-            $start->addMinutes(30); // interval 30 menit
+            $start->addMinutes($slotInterval);
         }
 
         return $slots;
     }
 
     /**
-     * Cek ketersediaan satu slot tertentu (PRD 7.1.5).
+     * Cek ketersediaan satu rentang blok slot tertentu (PRD 7.1.5).
      */
-    public function checkSlotAvailability(int $roomId, string $date, string $jamMulai, string $jamSelesai): bool
+    public function checkSlotAvailability(int $roomId, string $date, string $jamMulai, string $jamBlokSelesai): bool
     {
-        $conflict = BookingDetail::where('id_room', $roomId)
+        $bookedSlots = BookingDetail::where('id_room', $roomId)
             ->where('tanggal_sesi', $date)
             ->whereHas('booking', function ($q) {
                 $q->whereIn('status_booking', [
@@ -194,11 +196,26 @@ class BookingService
                     BookingStatus::CONFIRMED->value,
                 ]);
             })
-            ->where('jam_mulai', '<', $jamSelesai)
-            ->where('jam_selesai', '>', $jamMulai)
-            ->exists();
+            ->get(['jam_mulai', 'jam_selesai', 'jam_blok_selesai']);
 
-        return !$conflict;
+        return !$this->hasTimeConflict($bookedSlots, substr($jamMulai, 0, 5), substr($jamBlokSelesai, 0, 5));
+    }
+
+    /**
+     * Periksa apakah rentang waktu [start, blockEnd) bertumpukan dengan daftar detail booking yang ada.
+     */
+    private function hasTimeConflict(iterable $bookedDetails, string $start, string $blockEnd): bool
+    {
+        foreach ($bookedDetails as $booked) {
+            $existingStart = substr((string) $booked->jam_mulai, 0, 5);
+            $existingBlockEnd = substr((string) $booked->effectiveBlockEnd(), 0, 5);
+
+            if ($existingStart < $blockEnd && $existingBlockEnd > $start) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

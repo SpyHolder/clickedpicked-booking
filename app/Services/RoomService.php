@@ -67,12 +67,19 @@ class RoomService
      */
     public function createRoom(array $data): Room
     {
+        $isBooth = ($data['jenis_room'] ?? '') === 'photo_booth';
+
         return Room::create([
             'nama_room' => $data['nama_room'],
             'cabang' => $data['cabang'] ?? 'batu_lima',
             'jenis_room' => $data['jenis_room'],
             'deskripsi' => $data['deskripsi'] ?? null,
             'kapasitas' => $data['kapasitas'],
+            'harga_per_orang' => array_key_exists('harga_per_orang', $data) && $data['harga_per_orang'] !== null
+                ? $data['harga_per_orang']
+                : ($isBooth ? 0 : 30000),
+            'durasi_menit' => $data['durasi_menit'] ?? 8,
+            'jeda_booking_menit' => $data['jeda_booking_menit'] ?? 30,
             'status' => RoomStatus::AKTIF->value,
         ]);
     }
@@ -91,6 +98,15 @@ class RoomService
             'jenis_room' => $data['jenis_room'] ?? $room->jenis_room,
             'deskripsi' => $data['deskripsi'] ?? $room->deskripsi,
             'kapasitas' => $data['kapasitas'] ?? $room->kapasitas,
+            'harga_per_orang' => array_key_exists('harga_per_orang', $data) && $data['harga_per_orang'] !== null
+                ? $data['harga_per_orang']
+                : $room->harga_per_orang,
+            'durasi_menit' => array_key_exists('durasi_menit', $data) && $data['durasi_menit'] !== null
+                ? $data['durasi_menit']
+                : $room->durasi_menit,
+            'jeda_booking_menit' => array_key_exists('jeda_booking_menit', $data) && $data['jeda_booking_menit'] !== null
+                ? $data['jeda_booking_menit']
+                : $room->jeda_booking_menit,
         ]);
 
         return $room;
