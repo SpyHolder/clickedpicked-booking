@@ -67,27 +67,18 @@
                 @php
                     $isBooth = $room->isPhotoBooth();
                     $pricePerPerson = $room->pricePerPerson();
-                    $firstRoomImage = $room->images->first();
                     $standIn = $standInPhotos[$idx % count($standInPhotos)];
-                    $photoUrl = $firstRoomImage
-                        ? $firstRoomImage->publicUrl()
-                        : asset($standIn['src']);
-                    $photoAlt = $firstRoomImage
-                        ? ($room->cabang_label . ' — ' . $room->nama_room)
-                        : $standIn['alt'];
                 @endphp
                 <article class="studio-room-card t-card-link flex flex-col justify-between"
                     data-room-cabang="{{ $room->cabang }}">
                     <div>
-                        {{-- 4:3 Room Photograph Link (No text or scrim over image) --}}
-                        <a href="{{ route('studio.show', $room->id_room) }}" class="m-zoom {{ $firstRoomImage ? 'm-zoom--fit' : '' }} block aspect-[4/3] w-full border-b border-[var(--line)] bg-[#faf7f1]">
-                            <img src="{{ $photoUrl }}"
-                                alt="{{ $photoAlt }}"
-                                width="960" height="720"
-                                loading="lazy" decoding="async"
-                                data-source="{{ $firstRoomImage ? 'client' : 'stand-in' }}"
-                                data-subject="{{ $firstRoomImage ? 'room' : 'stand-in' }}">
-                        </a>
+                        {{-- 4:3 Room Photograph Link / Multi-Image Carousel --}}
+                        @include('partials.room-card-slider', [
+                            'room' => $room,
+                            'targetUrl' => route('studio.show', $room->id_room),
+                            'standIn' => $standIn,
+                            'frameClass' => 'border-b border-[var(--line)]',
+                        ])
 
                         <div class="p-6 pb-4">
                             <div class="flex flex-wrap items-center justify-between gap-2">

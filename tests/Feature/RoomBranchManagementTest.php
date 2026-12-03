@@ -340,20 +340,31 @@ class RoomBranchManagementTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('m-zoom--fit')
-            ->assertSee('foto-1.jpg');
+            ->assertSee('data-room-slider')
+            ->assertSee('data-slide-prev')
+            ->assertSee('data-slide-next')
+            ->assertSee('foto-1.jpg')
+            ->assertSee('foto-2.jpg')
+            ->assertSee('Detail Room');
 
         $this->get(route('studio.index'))
             ->assertOk()
             ->assertSee('m-zoom--fit')
-            ->assertSee('foto-1.jpg');
+            ->assertSee('data-room-slider')
+            ->assertSee('foto-1.jpg')
+            ->assertSee('foto-2.jpg');
 
         $this->get(route('studio.show', $room->id_room))
             ->assertOk()
             ->assertSee('studio-main-photo')
-            ->assertSee('studio-zoom-slider')
-            ->assertSee('studio-fit-toggle')
+            ->assertSee('studio-gallery-json')
+            ->assertSee('studio-prev-btn')
+            ->assertSee('studio-next-btn')
+            ->assertSee('data-thumb-url')
             ->assertSee('studio-fullscreen-btn')
             ->assertSee('studio-lightbox-modal')
+            ->assertDontSee('studio-zoom-slider')
+            ->assertDontSee('studio-fit-toggle')
             ->assertSee('Backdrop Utama')
             ->assertSee('Sudut Properti');
     }
