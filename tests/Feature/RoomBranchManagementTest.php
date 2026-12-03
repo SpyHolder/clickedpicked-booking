@@ -361,10 +361,10 @@ class RoomBranchManagementTest extends TestCase
             ->assertSee('studio-prev-btn')
             ->assertSee('studio-next-btn')
             ->assertSee('data-thumb-url')
-            ->assertSee('studio-zoom-slider')
-            ->assertSee('studio-fit-toggle')
             ->assertSee('studio-fullscreen-btn')
             ->assertSee('studio-lightbox-modal')
+            ->assertDontSee('studio-zoom-slider')
+            ->assertDontSee('studio-fit-toggle')
             ->assertSee('Backdrop Utama')
             ->assertSee('Sudut Properti');
     }

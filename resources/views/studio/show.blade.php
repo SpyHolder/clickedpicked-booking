@@ -50,18 +50,18 @@
         {{-- 7/5 Architectural Split: Left Photograph & Specs, Right Pricing / Walk-In Panel --}}
         <div class="mt-8 grid gap-10 lg:grid-cols-12 items-start">
 
-            {{-- Left Column (Cols 1-7): Interactive Fit/Full Photo Viewer, Zoom Controls & Ruled Specifications --}}
+            {{-- Left Column (Cols 1-7): Clean Photo Preview, Gallery Switcher & Ruled Specifications --}}
             <div class="lg:col-span-7 space-y-6">
                 <div class="space-y-3" id="studio-viewer">
                     <script id="studio-gallery-json" type="application/json">@json($galleryItems)</script>
                     <div id="studio-photo-stage"
-                        class="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[#faf7f1] select-none cursor-zoom-in touch-none">
+                        class="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[#faf7f1] select-none cursor-pointer">
                         <img id="studio-main-photo"
                             src="{{ $photoUrl }}"
                             alt="{{ $activeCaption }}"
                             width="1200" height="900"
                             draggable="false"
-                            class="h-full w-full select-none object-contain transition-transform duration-200 ease-out">
+                            class="h-full w-full select-none object-contain">
 
                         @if ($galleryItems->count() > 1)
                             <span id="studio-photo-counter"
@@ -88,50 +88,6 @@
                             <i class="fa-solid fa-expand text-[11px] text-[#7b2631]" aria-hidden="true"></i>
                             <span>Perbesar</span>
                         </button>
-
-                        <span id="studio-pan-hint"
-                            class="pointer-events-none hidden absolute bottom-3 left-3 rounded-full bg-[#181715]/80 px-3 py-1 text-[11px] font-medium text-[#fbf8f2]">
-                            <i class="fa-solid fa-hand mr-1 text-[10px]" aria-hidden="true"></i>
-                            Geser foto untuk melihat detail
-                        </span>
-                    </div>
-
-                    {{-- Zoom & Fit Toolbar --}}
-                    <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--line)] bg-white px-3.5 py-2.5">
-                        <p id="studio-active-caption" class="min-w-0 flex-1 truncate text-xs font-medium text-[#5c5549]">
-                            {{ $activeCaption }}
-                        </p>
-
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" id="studio-fit-toggle" data-fit="contain"
-                                class="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[#faf7f1] px-2.5 text-xs font-semibold text-[#181715] transition hover:border-[var(--line-strong)] cursor-pointer"
-                                title="Ubah antara tampilan penuh utuh (Fit) atau isi penuh bingkai (Full)">
-                                <i class="fa-solid fa-maximize text-[11px] text-[#7b2631]" aria-hidden="true"></i>
-                                <span id="studio-fit-label">Fit Utuh</span>
-                            </button>
-
-                            <div class="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[#faf7f1] px-1.5 py-1">
-                                <button type="button" id="studio-zoom-out"
-                                    class="flex h-7 w-7 items-center justify-center rounded-md text-xs text-[#181715] transition hover:bg-white disabled:opacity-40 cursor-pointer"
-                                    aria-label="Perkecil foto">
-                                    <i class="fa-solid fa-minus text-[10px]" aria-hidden="true"></i>
-                                </button>
-                                <input id="studio-zoom-slider" type="range" min="100" max="300" step="5" value="100"
-                                    class="h-1.5 w-20 sm:w-24 cursor-pointer accent-[#7b2631]"
-                                    aria-label="Atur tingkat zoom foto ruangan">
-                                <button type="button" id="studio-zoom-in"
-                                    class="flex h-7 w-7 items-center justify-center rounded-md text-xs text-[#181715] transition hover:bg-white disabled:opacity-40 cursor-pointer"
-                                    aria-label="Perbesar foto">
-                                    <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
-                                </button>
-                                <span id="studio-zoom-value" class="w-11 text-center font-mono text-[11px] font-bold text-[#181715] tabular-nums">100%</span>
-                            </div>
-
-                            <button type="button" id="studio-zoom-reset" disabled
-                                class="inline-flex min-h-[34px] items-center rounded-lg border border-[var(--line)] bg-white px-2.5 text-xs font-semibold text-[#5c5549] transition hover:text-[#181715] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer">
-                                Reset
-                            </button>
-                        </div>
                     </div>
                 </div>
 
@@ -276,50 +232,27 @@
     </div>
 </section>
 
-{{-- Fullscreen Lightbox Modal + Zoom --}}
+{{-- Fullscreen Lightbox Modal (Clean Preview) --}}
 <div id="studio-lightbox-modal"
     class="fixed inset-0 z-50 hidden flex-col bg-[#181715]/92 backdrop-blur-xs p-3 sm:p-6"
     role="dialog" aria-modal="true" aria-labelledby="lightbox-caption">
-    <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 pb-3 text-[#fbf8f2]">
+    <div class="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 pb-3 text-[#fbf8f2]">
         <div class="flex min-w-0 items-center gap-2.5">
             <span id="lightbox-counter" class="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 font-mono text-[11px] tabular-nums">1 / 1</span>
             <p id="lightbox-caption" class="truncate text-xs sm:text-sm font-medium text-[#fbf8f2]/90">{{ $activeCaption }}</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-1.5 py-1">
-                <button type="button" id="lightbox-zoom-out"
-                    class="flex h-7 w-7 items-center justify-center rounded text-xs text-white transition hover:bg-white/15 disabled:opacity-40 cursor-pointer"
-                    aria-label="Perkecil di layar penuh">
-                    <i class="fa-solid fa-minus text-[10px]" aria-hidden="true"></i>
-                </button>
-                <input id="lightbox-zoom-slider" type="range" min="100" max="300" step="5" value="100"
-                    class="h-1.5 w-20 sm:w-28 cursor-pointer accent-[#e36d5d]"
-                    aria-label="Atur tingkat zoom layar penuh">
-                <button type="button" id="lightbox-zoom-in"
-                    class="flex h-7 w-7 items-center justify-center rounded text-xs text-white transition hover:bg-white/15 disabled:opacity-40 cursor-pointer"
-                    aria-label="Perbesar di layar penuh">
-                    <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
-                </button>
-                <span id="lightbox-zoom-value" class="w-11 text-center font-mono text-[11px] font-bold tabular-nums">100%</span>
-            </div>
-
-            <button type="button" id="lightbox-zoom-reset"
-                class="min-h-[34px] rounded-lg border border-white/20 bg-white/10 px-2.5 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-40 cursor-pointer">
-                Reset
-            </button>
-            <button type="button" id="lightbox-close-btn"
-                class="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/15 text-sm text-white transition hover:bg-white/25 cursor-pointer"
-                aria-label="Tutup tampilan layar penuh">
-                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-            </button>
-        </div>
+        <button type="button" id="lightbox-close-btn"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/15 text-sm text-white transition hover:bg-white/25 cursor-pointer"
+            aria-label="Tutup tampilan layar penuh">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
     </div>
 
     <div id="lightbox-stage"
-        class="relative mx-auto flex flex-1 w-full max-w-5xl items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#12110f] select-none touch-none cursor-zoom-in">
+        class="relative mx-auto flex flex-1 w-full max-w-5xl items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#12110f] select-none">
         <img id="lightbox-img" src="{{ $photoUrl }}" alt="{{ $activeCaption }}" draggable="false"
-            class="max-h-full max-w-full h-full w-full select-none object-contain transition-transform duration-200 ease-out">
+            class="max-h-full max-w-full h-full w-full select-none object-contain">
 
         @if ($galleryItems->count() > 1)
             <button type="button" id="lightbox-prev-btn"
@@ -363,146 +296,11 @@
     if (!gallery.length) {
         gallery = [{ url: mainImg.src, caption: mainImg.alt }];
     }
+
     let activeIndex = 0;
-    let currentZoomPct = 100;
+    let autoSlideTimer = null;
+    let isHovered = false;
 
-    function createPanZoomController(cfg) {
-        let zoomPct = 100;
-        let panX = 0;
-        let panY = 0;
-        let isDragging = false;
-        let dragMoved = false;
-        let startX = 0;
-        let startY = 0;
-        let originPanX = 0;
-        let originPanY = 0;
-
-        function clampPan(nextX, nextY, scale) {
-            if (scale <= 1) return { x: 0, y: 0 };
-            const maxX = Math.max(0, (cfg.stage.clientWidth * (scale - 1)) / 2);
-            const maxY = Math.max(0, (cfg.stage.clientHeight * (scale - 1)) / 2);
-            return {
-                x: Math.min(maxX, Math.max(-maxX, nextX)),
-                y: Math.min(maxY, Math.max(-maxY, nextY)),
-            };
-        }
-
-        function render(immediate = false) {
-            const scale = zoomPct / 100;
-            const bounded = clampPan(panX, panY, scale);
-            panX = bounded.x;
-            panY = bounded.y;
-
-            cfg.img.style.transition = immediate ? 'none' : '';
-            cfg.img.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
-
-            if (cfg.slider) cfg.slider.value = String(zoomPct);
-            if (cfg.valueEl) cfg.valueEl.textContent = zoomPct + '%';
-            if (cfg.zoomOutBtn) cfg.zoomOutBtn.disabled = zoomPct <= 100;
-            if (cfg.zoomInBtn) cfg.zoomInBtn.disabled = zoomPct >= 300;
-            if (cfg.resetBtn) cfg.resetBtn.disabled = zoomPct === 100 && panX === 0 && panY === 0;
-            if (cfg.panHint) cfg.panHint.classList.toggle('hidden', zoomPct <= 100);
-
-            cfg.stage.classList.toggle('cursor-zoom-in', zoomPct <= 100);
-            cfg.stage.classList.toggle('cursor-grab', zoomPct > 100 && !isDragging);
-            cfg.stage.classList.toggle('cursor-grabbing', zoomPct > 100 && isDragging);
-        }
-
-        function setZoom(nextPct) {
-            zoomPct = Math.min(300, Math.max(100, Math.round(nextPct / 5) * 5));
-            cfg.onZoomChange?.(zoomPct);
-            render(false);
-        }
-
-        function reset() {
-            zoomPct = 100;
-            panX = 0;
-            panY = 0;
-            cfg.onZoomChange?.(zoomPct);
-            render(false);
-        }
-
-        cfg.slider?.addEventListener('input', (e) => setZoom(Number(e.target.value)));
-        cfg.zoomOutBtn?.addEventListener('click', () => setZoom(zoomPct - 25));
-        cfg.zoomInBtn?.addEventListener('click', () => setZoom(zoomPct + 25));
-        cfg.resetBtn?.addEventListener('click', reset);
-
-        cfg.stage.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('button')) return;
-            dragMoved = false;
-            if (zoomPct <= 100) return;
-
-            isDragging = true;
-            startX = e.clientX;
-            startY = e.clientY;
-            originPanX = panX;
-            originPanY = panY;
-            cfg.stage.setPointerCapture?.(e.pointerId);
-            render(true);
-        });
-
-        cfg.stage.addEventListener('pointermove', (e) => {
-            if (!isDragging) return;
-            const dx = e.clientX - startX;
-            const dy = e.clientY - startY;
-            if (Math.hypot(dx, dy) > 4) dragMoved = true;
-            panX = originPanX + dx;
-            panY = originPanY + dy;
-            render(true);
-        });
-
-        function stopDrag(e) {
-            if (!isDragging) return;
-            isDragging = false;
-            cfg.stage.releasePointerCapture?.(e.pointerId);
-            render(false);
-        }
-
-        cfg.stage.addEventListener('pointerup', stopDrag);
-        cfg.stage.addEventListener('pointercancel', stopDrag);
-
-        cfg.stage.addEventListener('click', (e) => {
-            if (e.target.closest('button') || dragMoved) return;
-            setZoom(zoomPct <= 100 ? 175 : 100);
-        });
-
-        cfg.stage.addEventListener('wheel', (e) => {
-            if (!cfg.wheelZoom) return;
-            e.preventDefault();
-            setZoom(zoomPct + (e.deltaY < 0 ? 20 : -20));
-        }, { passive: false });
-
-        render(true);
-        return { setZoom, reset };
-    }
-
-    const inlineCtrl = createPanZoomController({
-        stage,
-        img: mainImg,
-        slider: document.getElementById('studio-zoom-slider'),
-        valueEl: document.getElementById('studio-zoom-value'),
-        zoomInBtn: document.getElementById('studio-zoom-in'),
-        zoomOutBtn: document.getElementById('studio-zoom-out'),
-        resetBtn: document.getElementById('studio-zoom-reset'),
-        panHint: document.getElementById('studio-pan-hint'),
-        wheelZoom: false,
-        onZoomChange: (pct) => { currentZoomPct = pct; },
-    });
-
-    // Fit Utuh (contain) <-> Full Frame (cover) toggle
-    const fitBtn = document.getElementById('studio-fit-toggle');
-    const fitLabel = document.getElementById('studio-fit-label');
-    fitBtn?.addEventListener('click', () => {
-        const current = fitBtn.getAttribute('data-fit') || 'contain';
-        const next = current === 'contain' ? 'cover' : 'contain';
-        fitBtn.setAttribute('data-fit', next);
-        mainImg.classList.toggle('object-contain', next === 'contain');
-        mainImg.classList.toggle('object-cover', next === 'cover');
-        if (fitLabel) fitLabel.textContent = next === 'contain' ? 'Fit Utuh' : 'Penuh 4:3';
-    });
-
-    // Switch active gallery image
-    const captionEl = document.getElementById('studio-active-caption');
     const photoCounter = document.getElementById('studio-photo-counter');
     const thumbList = document.getElementById('studio-thumb-list');
     const thumbBtns = document.querySelectorAll('.studio-thumb-btn');
@@ -511,32 +309,14 @@
     const lightboxCaption = document.getElementById('lightbox-caption');
     const lightboxCounter = document.getElementById('lightbox-counter');
 
-    let lightboxCtrl = null;
-    if (modal && lightboxImg) {
-        lightboxCtrl = createPanZoomController({
-            stage: document.getElementById('lightbox-stage'),
-            img: lightboxImg,
-            slider: document.getElementById('lightbox-zoom-slider'),
-            valueEl: document.getElementById('lightbox-zoom-value'),
-            zoomInBtn: document.getElementById('lightbox-zoom-in'),
-            zoomOutBtn: document.getElementById('lightbox-zoom-out'),
-            resetBtn: document.getElementById('lightbox-zoom-reset'),
-            wheelZoom: true,
-        });
-    }
-
-    let autoSlideTimer = null;
-    let isStageHovered = false;
-
-    function selectImage(idx, resetZoom = true) {
+    function selectImage(idx) {
         if (!gallery.length) return;
         activeIndex = ((idx % gallery.length) + gallery.length) % gallery.length;
         const item = gallery[activeIndex];
+
         mainImg.src = item.url;
         mainImg.alt = item.caption;
-        if (captionEl) captionEl.textContent = item.caption;
         if (photoCounter) photoCounter.textContent = `${activeIndex + 1} / ${gallery.length}`;
-        if (resetZoom) inlineCtrl.reset();
 
         thumbBtns.forEach((btn, i) => {
             const active = i === activeIndex;
@@ -557,7 +337,6 @@
         }
         if (lightboxCaption) lightboxCaption.textContent = item.caption;
         if (lightboxCounter) lightboxCounter.textContent = `${activeIndex + 1} / ${gallery.length}`;
-        lightboxCtrl?.reset();
     }
 
     function restartAutoSlide() {
@@ -570,8 +349,8 @@
 
         autoSlideTimer = setInterval(() => {
             const isLightboxOpen = modal && !modal.classList.contains('hidden');
-            if (isStageHovered || currentZoomPct > 100 || isLightboxOpen) return;
-            selectImage(activeIndex + 1, false);
+            if (isHovered || isLightboxOpen) return;
+            selectImage(activeIndex + 1);
         }, 4500);
     }
 
@@ -598,13 +377,6 @@
         restartAutoSlide();
     });
 
-    viewer.addEventListener('mouseenter', () => { isStageHovered = true; });
-    viewer.addEventListener('mouseleave', () => { isStageHovered = false; });
-    thumbList?.addEventListener('mouseenter', () => { isStageHovered = true; });
-    thumbList?.addEventListener('mouseleave', () => { isStageHovered = false; });
-
-    restartAutoSlide();
-
     function openLightbox() {
         if (!modal) return;
         selectImage(activeIndex);
@@ -619,6 +391,11 @@
         modal.classList.remove('flex');
         document.body.style.overflow = '';
     }
+
+    stage.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        openLightbox();
+    });
 
     document.getElementById('studio-fullscreen-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -638,6 +415,13 @@
         if (e.key === 'ArrowLeft' && gallery.length > 1) selectImage(activeIndex - 1);
         if (e.key === 'ArrowRight' && gallery.length > 1) selectImage(activeIndex + 1);
     });
+
+    viewer.addEventListener('mouseenter', () => { isHovered = true; });
+    viewer.addEventListener('mouseleave', () => { isHovered = false; });
+    thumbList?.addEventListener('mouseenter', () => { isHovered = true; });
+    thumbList?.addEventListener('mouseleave', () => { isHovered = false; });
+
+    restartAutoSlide();
 })();
 </script>
 @endpush
