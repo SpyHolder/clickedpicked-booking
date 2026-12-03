@@ -321,4 +321,40 @@ class RoomBranchManagementTest extends TestCase
             ->assertSee('Foto Utama Beranda')
             ->assertSee('Backdrop Cream');
     }
+
+    public function test_public_room_views_render_fit_images_and_interactive_zoom_controls(): void
+    {
+        $room = Room::create([
+            'nama_room' => 'Room Panorama',
+            'cabang' => 'batu_lima',
+            'jenis_room' => 'photo_studio',
+            'kapasitas' => 6,
+            'status' => RoomStatus::AKTIF->value,
+        ]);
+
+        $room->images()->createMany([
+            ['image_url' => 'studio/' . $room->id_room . '/foto-1.jpg', 'keterangan' => 'Backdrop Utama'],
+            ['image_url' => 'studio/' . $room->id_room . '/foto-2.jpg', 'keterangan' => 'Sudut Properti'],
+        ]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('m-zoom--fit')
+            ->assertSee('foto-1.jpg');
+
+        $this->get(route('studio.index'))
+            ->assertOk()
+            ->assertSee('m-zoom--fit')
+            ->assertSee('foto-1.jpg');
+
+        $this->get(route('studio.show', $room->id_room))
+            ->assertOk()
+            ->assertSee('studio-main-photo')
+            ->assertSee('studio-zoom-slider')
+            ->assertSee('studio-fit-toggle')
+            ->assertSee('studio-fullscreen-btn')
+            ->assertSee('studio-lightbox-modal')
+            ->assertSee('Backdrop Utama')
+            ->assertSee('Sudut Properti');
+    }
 }

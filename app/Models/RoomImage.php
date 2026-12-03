@@ -10,4 +10,11 @@ class RoomImage extends Model
     protected $primaryKey = 'id_image';
     protected $fillable = ['id_room', 'image_url', 'keterangan'];
     public function room() { return $this->belongsTo(Room::class, 'id_room', 'id_room'); }
+
+    public function publicUrl(): string
+    {
+        return str_starts_with($this->image_url, 'http')
+            ? $this->image_url
+            : asset('storage/' . $this->image_url);
+    }
 }

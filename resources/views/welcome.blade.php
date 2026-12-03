@@ -323,12 +323,12 @@
                 @php
                     $isBooth = $room->isPhotoBooth();
                     $pricePerPerson = $room->pricePerPerson();
-                    $firstImage = $room->images->first()->image_url ?? null;
+                    $firstRoomImage = $room->images->first();
                     $standIn = $standInPhotos[$idx % count($standInPhotos)];
-                    $photoUrl = $firstImage
-                        ? (str_starts_with($firstImage, 'http') ? $firstImage : asset('storage/' . $firstImage))
+                    $photoUrl = $firstRoomImage
+                        ? $firstRoomImage->publicUrl()
                         : asset($standIn['src']);
-                    $photoAlt = $firstImage
+                    $photoAlt = $firstRoomImage
                         ? ($room->cabang_label . ' — ' . $room->nama_room)
                         : $standIn['alt'];
                     $targetUrl = $isBooth
@@ -340,7 +340,7 @@
                     style="--strip-rot: {{ $idx % 2 === 0 ? '-1deg' : '1deg' }};">
                     <div>
                         {{-- Photo Frame --}}
-                        <a href="{{ $targetUrl }}" class="m-zoom block aspect-[4/3] w-full rounded-2xl overflow-hidden bg-slate-100 border border-[var(--line)]">
+                        <a href="{{ $targetUrl }}" class="m-zoom {{ $firstRoomImage ? 'm-zoom--fit' : '' }} block aspect-[4/3] w-full rounded-2xl overflow-hidden bg-[#faf7f1] border border-[var(--line)]">
                             <img src="{{ $photoUrl }}"
                                 alt="{{ $photoAlt }}"
                                 width="960" height="720"
