@@ -3,9 +3,6 @@ name: Test & Deploy via SSH
 on:
   push:
     branches:
-      - master
-      - main
-      - feat/frontend-brand-revamp
       - deployment
   workflow_dispatch:
 
