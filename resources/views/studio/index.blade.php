@@ -67,12 +67,12 @@
                 @php
                     $isBooth = $room->isPhotoBooth();
                     $pricePerPerson = $room->pricePerPerson();
-                    $firstImage = $room->images->first()->image_url ?? null;
+                    $firstRoomImage = $room->images->first();
                     $standIn = $standInPhotos[$idx % count($standInPhotos)];
-                    $photoUrl = $firstImage
-                        ? (str_starts_with($firstImage, 'http') ? $firstImage : asset('storage/' . $firstImage))
+                    $photoUrl = $firstRoomImage
+                        ? $firstRoomImage->publicUrl()
                         : asset($standIn['src']);
-                    $photoAlt = $firstImage
+                    $photoAlt = $firstRoomImage
                         ? ($room->cabang_label . ' — ' . $room->nama_room)
                         : $standIn['alt'];
                 @endphp
@@ -80,13 +80,13 @@
                     data-room-cabang="{{ $room->cabang }}">
                     <div>
                         {{-- 4:3 Room Photograph Link (No text or scrim over image) --}}
-                        <a href="{{ route('studio.show', $room->id_room) }}" class="m-zoom block aspect-[4/3] w-full border-b border-[var(--line)]">
+                        <a href="{{ route('studio.show', $room->id_room) }}" class="m-zoom {{ $firstRoomImage ? 'm-zoom--fit' : '' }} block aspect-[4/3] w-full border-b border-[var(--line)] bg-[#faf7f1]">
                             <img src="{{ $photoUrl }}"
                                 alt="{{ $photoAlt }}"
                                 width="960" height="720"
                                 loading="lazy" decoding="async"
-                                data-source="{{ $firstImage ? 'client' : 'stand-in' }}"
-                                data-subject="{{ $firstImage ? 'room' : 'stand-in' }}">
+                                data-source="{{ $firstRoomImage ? 'client' : 'stand-in' }}"
+                                data-subject="{{ $firstRoomImage ? 'room' : 'stand-in' }}">
                         </a>
 
                         <div class="p-6 pb-4">

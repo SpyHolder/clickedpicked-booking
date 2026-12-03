@@ -594,6 +594,14 @@ section[id] {
     object-fit: cover;
 }
 
+.m-zoom--fit {
+    background-color: #faf7f1;
+}
+
+.m-zoom--fit img {
+    object-fit: contain;
+}
+
 .t-card-link:hover .m-zoom img,
 .m-zoom:hover img {
     transform: scale(1.03);

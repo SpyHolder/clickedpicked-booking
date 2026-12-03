@@ -169,9 +169,9 @@
             <div class="grid gap-3 sm:grid-cols-2">
                 @forelse ($room->images as $idx => $img)
                     <div class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-                        <div class="aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-100">
-                            <img src="{{ str_starts_with($img->image_url, 'http') ? $img->image_url : asset('storage/' . $img->image_url) }}"
-                                alt="{{ $img->keterangan ?: $room->nama_room }}" class="h-full w-full object-cover">
+                        <div class="aspect-[4/3] w-full overflow-hidden bg-[#faf7f1] border-b border-slate-100">
+                            <img src="{{ $img->publicUrl() }}"
+                                alt="{{ $img->keterangan ?: $room->nama_room }}" class="h-full w-full object-contain">
                         </div>
                         <div class="flex items-center justify-between gap-2 p-2.5">
                             <div class="min-w-0">
