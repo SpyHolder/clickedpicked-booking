@@ -52,7 +52,7 @@
 
                 {{-- QRIS Visual --}}
                 <div class="my-8 flex flex-col items-center">
-                    <div class="flex h-60 w-60 flex-col items-center justify-center border border-[var(--line-strong)] bg-white p-4">
+                    <div class="flex h-60 w-60 flex-col items-center justify-center border border-[var(--line-strong)] bg-white p-4 {{ $qrisImagePath ? 'img-skeleton' : '' }}">
                         @if ($qrisImagePath)
                             <img src="{{ str_starts_with($qrisImagePath, 'http') ? $qrisImagePath : asset('storage/' . $qrisImagePath) }}"
                                 alt="QRIS Clicked Picked Studios" class="h-full w-full object-contain">

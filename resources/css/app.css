@@ -793,11 +793,63 @@ section[id] {
 .gallery-placeholder {
     background: linear-gradient(135deg, #172033 0%, #64748b 46%, #cbbb9e 100%);
 }
+
+/* ==========================================================================
+   SKELETON SHIMMER LOADING FOR IMAGES (Warm Studio Cream Tone)
+   ========================================================================== */
+@keyframes studioShimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.img-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: #f3ede1;
+}
+
+.img-skeleton::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(
+        110deg,
+        rgba(235, 226, 208, 0.78) 10%,
+        rgba(255, 252, 246, 0.98) 26%,
+        rgba(235, 226, 208, 0.78) 42%
+    );
+    background-size: 220% 100%;
+    animation: studioShimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    transition: opacity 280ms var(--ease);
+}
+
+.img-skeleton.is-loaded::before {
+    opacity: 0;
+    animation: none;
+}
+
+.img-skeleton img {
+    transition: opacity 320ms var(--ease), transform var(--m-image) var(--ease);
+}
+
+.img-skeleton img.is-img-loading {
+    opacity: 0 !important;
+}
 }
 
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
+    }
+
+    .img-skeleton::before {
+        animation: none;
     }
 
     *, *::before, *::after {

@@ -112,13 +112,13 @@
 
                             {{-- 3 Photo Cuts --}}
                             <div class="space-y-1.5">
-                                <div class="aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
+                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
                                     <img src="{{ asset('assets/img/photostrip-4.jpg') }}" alt="Photobooth pose 1" class="h-full w-full object-cover grayscale contrast-110">
                                 </div>
-                                <div class="aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
+                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
                                     <img src="{{ asset('assets/img/photostrip-2.jpg') }}" alt="Photobooth pose 2" class="h-full w-full object-cover grayscale contrast-110">
                                 </div>
-                                <div class="aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
+                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
                                     <img src="{{ asset('assets/img/photostrip-3.jpg') }}" alt="Photobooth pose 3" class="h-full w-full object-cover grayscale contrast-110">
                                 </div>
                             </div>
@@ -147,13 +147,13 @@
 
                             {{-- 3 Photo Cuts --}}
                             <div class="space-y-1.5">
-                                <div class="aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
+                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
                                     <img src="{{ asset('assets/img/photostrip-1.jpg') }}" alt="Photobooth snapshot 1" class="h-full w-full object-cover grayscale contrast-110">
                                 </div>
-                                <div class="aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
+                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
                                     <img src="{{ asset('assets/img/photostrip-2.jpg') }}" alt="Photobooth snapshot 2" class="h-full w-full object-cover grayscale contrast-110">
                                 </div>
-                                <div class="aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
+                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
                                     <img src="{{ asset('assets/img/photostrip-3.jpg') }}" alt="Photobooth snapshot 3" class="h-full w-full object-cover grayscale contrast-110">
                                 </div>
                             </div>
@@ -478,10 +478,10 @@
                         <div class="photostrip-card w-full max-w-[144px] bg-white p-2 sm:p-2.5 rounded-sm shadow-md" style="--strip-rot: -2.5deg;">
                             <div class="washi-tape"></div>
                             <div class="space-y-1.5 pt-1">
-                                <div class="aspect-square w-full bg-slate-100 overflow-hidden">
+                                <div class="img-skeleton aspect-square w-full bg-slate-100 overflow-hidden">
                                     <img src="{{ asset('assets/img/photostrip-1.jpg') }}" alt="Shot 1" class="h-full w-full object-cover grayscale">
                                 </div>
-                                <div class="aspect-square w-full bg-slate-100 overflow-hidden">
+                                <div class="img-skeleton aspect-square w-full bg-slate-100 overflow-hidden">
                                     <img src="{{ asset('assets/img/photostrip-2.jpg') }}" alt="Shot 2" class="h-full w-full object-cover grayscale">
                                 </div>
                             </div>
@@ -492,10 +492,10 @@
                         <div class="photostrip-card w-full max-w-[144px] bg-white p-2 sm:p-2.5 rounded-sm shadow-md" style="--strip-rot: 2.5deg;">
                             <div class="washi-tape"></div>
                             <div class="space-y-1.5 pt-1">
-                                <div class="aspect-square w-full bg-slate-100 overflow-hidden">
+                                <div class="img-skeleton aspect-square w-full bg-slate-100 overflow-hidden">
                                     <img src="{{ asset('assets/img/photostrip-3.jpg') }}" alt="Shot 3" class="h-full w-full object-cover grayscale">
                                 </div>
-                                <div class="aspect-square w-full bg-slate-100 overflow-hidden">
+                                <div class="img-skeleton aspect-square w-full bg-slate-100 overflow-hidden">
                                     <img src="{{ asset('assets/img/photostrip-4.jpg') }}" alt="Shot 4" class="h-full w-full object-cover grayscale">
                                 </div>
                             </div>

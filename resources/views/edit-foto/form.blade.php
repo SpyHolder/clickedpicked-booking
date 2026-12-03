@@ -170,7 +170,7 @@
                                     class="frame-card cursor-pointer border p-3 transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {{ $isSelected ? 'border-[#7b2631] bg-[#e7dfcf] ring-2 ring-[#7b2631]' : 'border-[var(--line)] bg-[#faf7f1] hover:border-[#1e1b16]' }}">
 
                                     {{-- Gambar Contoh Template Frame (Bersih tanpa badge menimpa gambar) --}}
-                                    <div class="relative mx-auto flex h-44 w-full items-center justify-center overflow-hidden border border-[var(--line)] bg-[#f4efe5] p-2">
+                                    <div class="img-skeleton relative mx-auto flex h-44 w-full items-center justify-center overflow-hidden border border-[var(--line)] bg-[#f4efe5] p-2">
                                         @if ($previewUrl)
                                             <img src="{{ $previewUrl }}" alt="Contoh {{ $frame->nama_frame }}"
                                                 class="h-full w-full object-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03]">
@@ -279,7 +279,7 @@
                                     class="raw-photo-card group relative flex flex-col overflow-hidden border border-[var(--line)] bg-white text-left transition hover:border-[#7b2631] cursor-pointer"
                                     data-file-id="{{ $rawPhoto['id'] }}"
                                     data-file-name="{{ $rawPhoto['name'] }}">
-                                    <div class="relative aspect-square w-full overflow-hidden bg-slate-100">
+                                    <div class="img-skeleton relative aspect-square w-full overflow-hidden bg-slate-100">
                                         <img src="{{ $rawPhoto['thumb_url'] }}"
                                             alt="{{ $rawPhoto['name'] }}"
                                             loading="lazy"
@@ -778,7 +778,7 @@
                     btn.setAttribute('data-file-name', p.name || '');
 
                     const imgWrap = document.createElement('div');
-                    imgWrap.className = 'relative aspect-square w-full overflow-hidden bg-slate-100';
+                    imgWrap.className = 'img-skeleton relative aspect-square w-full overflow-hidden bg-slate-100';
 
                     const img = document.createElement('img');
                     img.src = p.thumb_url || '';
