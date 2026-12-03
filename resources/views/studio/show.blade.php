@@ -52,7 +52,8 @@
 
             {{-- Left Column (Cols 1-7): Interactive Fit/Full Photo Viewer, Zoom Controls & Ruled Specifications --}}
             <div class="lg:col-span-7 space-y-6">
-                <div class="space-y-3" id="studio-viewer" data-gallery='@json($galleryItems)'>
+                <div class="space-y-3" id="studio-viewer">
+                    <script id="studio-gallery-json" type="application/json">@json($galleryItems)</script>
                     <div id="studio-photo-stage"
                         class="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[#faf7f1] select-none cursor-zoom-in touch-none">
                         <img id="studio-main-photo"
@@ -62,8 +63,27 @@
                             draggable="false"
                             class="h-full w-full select-none object-contain transition-transform duration-200 ease-out">
 
+                        @if ($galleryItems->count() > 1)
+                            <span id="studio-photo-counter"
+                                class="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-[#181715]/75 px-3 py-1 font-mono text-[11px] font-semibold text-white tabular-nums backdrop-blur-xs">
+                                1 / {{ $galleryItems->count() }}
+                            </span>
+
+                            <button type="button" id="studio-prev-btn"
+                                class="absolute left-3 top-1/2 z-10 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] bg-white/95 text-[#181715] shadow-xs transition hover:border-[#7b2631] hover:bg-[#7b2631] hover:text-white cursor-pointer"
+                                aria-label="Foto studio sebelumnya">
+                                <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+                            </button>
+
+                            <button type="button" id="studio-next-btn"
+                                class="absolute right-3 top-1/2 z-10 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] bg-white/95 text-[#181715] shadow-xs transition hover:border-[#7b2631] hover:bg-[#7b2631] hover:text-white cursor-pointer"
+                                aria-label="Foto studio berikutnya">
+                                <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i>
+                            </button>
+                        @endif
+
                         <button type="button" id="studio-fullscreen-btn"
-                            class="absolute right-3 top-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--line)] bg-white/95 px-3 text-xs font-semibold text-[#181715] shadow-xs transition hover:border-[var(--line-strong)] hover:bg-white cursor-pointer"
+                            class="absolute right-3 top-3 z-10 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--line)] bg-white/95 px-3 text-xs font-semibold text-[#181715] shadow-xs transition hover:border-[var(--line-strong)] hover:bg-white cursor-pointer"
                             title="Buka tampilan layar penuh">
                             <i class="fa-solid fa-expand text-[11px] text-[#7b2631]" aria-hidden="true"></i>
                             <span>Perbesar</span>
@@ -117,15 +137,24 @@
 
                 @if ($room->images->count() > 1)
                     <div class="grid grid-cols-3 gap-3 sm:grid-cols-4" id="studio-thumb-list">
-                        @foreach ($room->images as $idx => $img)
+                        @foreach ($room->images->values() as $idx => $img)
+                            @php
+                                $thumbCaption = $img->keterangan ?: ($room->nama_room . ' · Foto #' . ($idx + 1));
+                                $thumbUrl = $img->publicUrl();
+                            @endphp
                             <button type="button"
-                                class="studio-thumb-btn group aspect-[4/3] overflow-hidden rounded-xl border bg-[#faf7f1] transition cursor-pointer {{ $idx === 0 ? 'border-[#7b2631] ring-2 ring-[#7b2631]/20' : 'border-[var(--line)] hover:border-[var(--line-strong)]' }}"
+                                class="studio-thumb-btn group relative block w-full p-0 aspect-[4/3] overflow-hidden rounded-xl border bg-[#faf7f1] transition cursor-pointer {{ $idx === 0 ? 'border-[#7b2631] ring-2 ring-[#7b2631]/25' : 'border-[var(--line)] hover:border-[var(--line-strong)]' }}"
                                 data-thumb-index="{{ $idx }}"
-                                aria-label="Tampilkan foto {{ $idx + 1 }}: {{ $img->keterangan ?: $room->nama_room }}">
-                                <img src="{{ $img->publicUrl() }}"
-                                    alt="{{ $img->keterangan ?: $room->nama_room }}"
-                                    loading="lazy"
-                                    class="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105">
+                                data-thumb-url="{{ $thumbUrl }}"
+                                data-thumb-caption="{{ $thumbCaption }}"
+                                aria-label="Tampilkan foto {{ $idx + 1 }}: {{ $thumbCaption }}">
+                                <img src="{{ $thumbUrl }}"
+                                    alt="{{ $thumbCaption }}"
+                                    loading="eager"
+                                    class="pointer-events-none h-full w-full object-contain transition-transform duration-300 group-hover:scale-105">
+                                <span class="pointer-events-none absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold {{ $idx === 0 ? 'bg-[#7b2631] text-white' : 'bg-[#181715]/70 text-white' }}" data-thumb-badge>
+                                    {{ $idx + 1 }}
+                                </span>
                             </button>
                         @endforeach
                     </div>
@@ -317,12 +346,25 @@
     if (!viewer || !stage || !mainImg) return;
 
     let gallery = [];
-    try {
-        gallery = JSON.parse(viewer.getAttribute('data-gallery') || '[]');
-    } catch (e) {
-        gallery = [];
+    const galleryScript = document.getElementById('studio-gallery-json');
+    if (galleryScript) {
+        try {
+            gallery = JSON.parse(galleryScript.textContent || '[]');
+        } catch (e) {
+            gallery = [];
+        }
+    }
+    if (!gallery.length) {
+        gallery = Array.from(document.querySelectorAll('.studio-thumb-btn')).map((btn) => ({
+            url: btn.getAttribute('data-thumb-url') || mainImg.src,
+            caption: btn.getAttribute('data-thumb-caption') || mainImg.alt,
+        }));
+    }
+    if (!gallery.length) {
+        gallery = [{ url: mainImg.src, caption: mainImg.alt }];
     }
     let activeIndex = 0;
+    let currentZoomPct = 100;
 
     function createPanZoomController(cfg) {
         let zoomPct = 100;
@@ -368,6 +410,7 @@
 
         function setZoom(nextPct) {
             zoomPct = Math.min(300, Math.max(100, Math.round(nextPct / 5) * 5));
+            cfg.onZoomChange?.(zoomPct);
             render(false);
         }
 
@@ -375,6 +418,7 @@
             zoomPct = 100;
             panX = 0;
             panY = 0;
+            cfg.onZoomChange?.(zoomPct);
             render(false);
         }
 
@@ -442,6 +486,7 @@
         resetBtn: document.getElementById('studio-zoom-reset'),
         panHint: document.getElementById('studio-pan-hint'),
         wheelZoom: false,
+        onZoomChange: (pct) => { currentZoomPct = pct; },
     });
 
     // Fit Utuh (contain) <-> Full Frame (cover) toggle
@@ -458,6 +503,8 @@
 
     // Switch active gallery image
     const captionEl = document.getElementById('studio-active-caption');
+    const photoCounter = document.getElementById('studio-photo-counter');
+    const thumbList = document.getElementById('studio-thumb-list');
     const thumbBtns = document.querySelectorAll('.studio-thumb-btn');
     const modal = document.getElementById('studio-lightbox-modal');
     const lightboxImg = document.getElementById('lightbox-img');
@@ -478,21 +525,30 @@
         });
     }
 
-    function selectImage(idx) {
+    let autoSlideTimer = null;
+    let isStageHovered = false;
+
+    function selectImage(idx, resetZoom = true) {
         if (!gallery.length) return;
         activeIndex = ((idx % gallery.length) + gallery.length) % gallery.length;
         const item = gallery[activeIndex];
         mainImg.src = item.url;
         mainImg.alt = item.caption;
         if (captionEl) captionEl.textContent = item.caption;
-        inlineCtrl.reset();
+        if (photoCounter) photoCounter.textContent = `${activeIndex + 1} / ${gallery.length}`;
+        if (resetZoom) inlineCtrl.reset();
 
         thumbBtns.forEach((btn, i) => {
             const active = i === activeIndex;
             btn.classList.toggle('border-[#7b2631]', active);
             btn.classList.toggle('ring-2', active);
-            btn.classList.toggle('ring-[#7b2631]/20', active);
+            btn.classList.toggle('ring-[#7b2631]/25', active);
             btn.classList.toggle('border-[var(--line)]', !active);
+            const badge = btn.querySelector('[data-thumb-badge]');
+            if (badge) {
+                badge.classList.toggle('bg-[#7b2631]', active);
+                badge.classList.toggle('bg-[#181715]/70', !active);
+            }
         });
 
         if (lightboxImg) {
@@ -504,12 +560,50 @@
         lightboxCtrl?.reset();
     }
 
-    thumbBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const idx = Number(btn.getAttribute('data-thumb-index') || 0);
-            selectImage(idx);
-        });
+    function restartAutoSlide() {
+        if (autoSlideTimer) {
+            clearInterval(autoSlideTimer);
+            autoSlideTimer = null;
+        }
+        if (gallery.length < 2) return;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+        autoSlideTimer = setInterval(() => {
+            const isLightboxOpen = modal && !modal.classList.contains('hidden');
+            if (isStageHovered || currentZoomPct > 100 || isLightboxOpen) return;
+            selectImage(activeIndex + 1, false);
+        }, 4500);
+    }
+
+    thumbList?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.studio-thumb-btn');
+        if (!btn) return;
+        e.preventDefault();
+        const idx = Number(btn.getAttribute('data-thumb-index') || 0);
+        selectImage(idx);
+        restartAutoSlide();
     });
+
+    document.getElementById('studio-prev-btn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        selectImage(activeIndex - 1);
+        restartAutoSlide();
+    });
+
+    document.getElementById('studio-next-btn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        selectImage(activeIndex + 1);
+        restartAutoSlide();
+    });
+
+    viewer.addEventListener('mouseenter', () => { isStageHovered = true; });
+    viewer.addEventListener('mouseleave', () => { isStageHovered = false; });
+    thumbList?.addEventListener('mouseenter', () => { isStageHovered = true; });
+    thumbList?.addEventListener('mouseleave', () => { isStageHovered = false; });
+
+    restartAutoSlide();
 
     function openLightbox() {
         if (!modal) return;

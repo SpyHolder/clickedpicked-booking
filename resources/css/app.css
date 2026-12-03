@@ -587,8 +587,8 @@ section[id] {
 }
 
 .m-zoom img {
-    transition: transform var(--m-image) var(--ease);
-    will-change: transform;
+    transition: transform var(--m-image) var(--ease), opacity 420ms var(--ease);
+    will-change: transform, opacity;
     width: 100%;
     height: 100%;
     object-fit: cover;

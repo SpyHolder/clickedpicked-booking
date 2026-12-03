@@ -323,29 +323,20 @@
                 @php
                     $isBooth = $room->isPhotoBooth();
                     $pricePerPerson = $room->pricePerPerson();
-                    $firstRoomImage = $room->images->first();
                     $standIn = $standInPhotos[$idx % count($standInPhotos)];
-                    $photoUrl = $firstRoomImage
-                        ? $firstRoomImage->publicUrl()
-                        : asset($standIn['src']);
-                    $photoAlt = $firstRoomImage
-                        ? ($room->cabang_label . ' — ' . $room->nama_room)
-                        : $standIn['alt'];
-                    $targetUrl = $isBooth
-                        ? route('studio.show', $room->id_room)
-                        : route('booking.wizard', ['room' => $room->id_room]);
+                    $targetUrl = route('studio.show', $room->id_room);
                 @endphp
                 <article class="room-card photostrip-card rounded-3xl bg-white border border-[var(--line)] p-4 flex flex-col justify-between"
                     data-room-cabang="{{ $room->cabang }}"
                     style="--strip-rot: {{ $idx % 2 === 0 ? '-1deg' : '1deg' }};">
                     <div>
-                        {{-- Photo Frame --}}
-                        <a href="{{ $targetUrl }}" class="m-zoom {{ $firstRoomImage ? 'm-zoom--fit' : '' }} block aspect-[4/3] w-full rounded-2xl overflow-hidden bg-[#faf7f1] border border-[var(--line)]">
-                            <img src="{{ $photoUrl }}"
-                                alt="{{ $photoAlt }}"
-                                width="960" height="720"
-                                loading="lazy" decoding="async">
-                        </a>
+                        {{-- Photo Frame / Multi-Image Carousel --}}
+                        @include('partials.room-card-slider', [
+                            'room' => $room,
+                            'targetUrl' => $targetUrl,
+                            'standIn' => $standIn,
+                            'frameClass' => 'rounded-2xl border border-[var(--line)]',
+                        ])
 
                         {{-- Details --}}
                         <div class="pt-4 px-2 pb-2">
@@ -394,10 +385,15 @@
                                 <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
                             </a>
                         @else
-                            <a href="{{ route('booking.wizard', ['room' => $room->id_room]) }}" class="t-btn t-btn-primary w-full text-xs py-2.5">
-                                <span>Pesan {{ $room->nama_room }}</span>
-                                <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
-                            </a>
+                            <div class="grid grid-cols-2 gap-2">
+                                <a href="{{ route('studio.show', $room->id_room) }}" class="t-btn t-btn-secondary w-full text-xs py-2.5 px-3">
+                                    <span>Detail Room</span>
+                                </a>
+                                <a href="{{ route('booking.wizard', ['room' => $room->id_room]) }}" class="t-btn t-btn-primary w-full text-xs py-2.5 px-3">
+                                    <span>Pesan</span>
+                                    <i class="fa-solid fa-arrow-right text-[10px] m-arrow" aria-hidden="true"></i>
+                                </a>
+                            </div>
                         @endif
                     </div>
                 </article>
