@@ -125,8 +125,8 @@ class Branch extends Model
      */
     public static function activeDisplayList(): Collection
     {
-        try {
-            if (Schema::hasTable('branches')) {
+        return once(function () {
+            try {
                 $rows = static::where('is_active', true)
                     ->orderBy('urutan')
                     ->orderBy('id_branch')
@@ -135,12 +135,12 @@ class Branch extends Model
                 if ($rows->isNotEmpty()) {
                     return $rows;
                 }
+            } catch (\Throwable $e) {
+                // Fallback ke definisi default di bawah saat schema belum siap
             }
-        } catch (\Throwable $e) {
-            // Fallback ke definisi default di bawah saat schema belum siap
-        }
 
-        return static::fallbackCollection();
+            return static::fallbackCollection();
+        });
     }
 
     public static function allOrderedSafely(): Collection

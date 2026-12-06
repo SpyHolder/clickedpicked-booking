@@ -340,6 +340,7 @@ class RoomBranchManagementTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('m-zoom--fit')
+            ->assertSee('img-skeleton')
             ->assertSee('data-room-slider')
             ->assertSee('data-slide-prev')
             ->assertSee('data-slide-next')
@@ -350,6 +351,7 @@ class RoomBranchManagementTest extends TestCase
         $this->get(route('studio.index'))
             ->assertOk()
             ->assertSee('m-zoom--fit')
+            ->assertSee('img-skeleton')
             ->assertSee('data-room-slider')
             ->assertSee('foto-1.jpg')
             ->assertSee('foto-2.jpg');
@@ -357,6 +359,7 @@ class RoomBranchManagementTest extends TestCase
         $this->get(route('studio.show', $room->id_room))
             ->assertOk()
             ->assertSee('studio-main-photo')
+            ->assertSee('img-skeleton')
             ->assertSee('studio-gallery-json')
             ->assertSee('studio-prev-btn')
             ->assertSee('studio-next-btn')
