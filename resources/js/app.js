@@ -21,6 +21,18 @@ import './bootstrap';
         return false;
     }
 
+    function addClass(el, cls) {
+        if (el && !el.classList.contains(cls)) {
+            el.classList.add(cls);
+        }
+    }
+
+    function removeClass(el, cls) {
+        if (el && el.classList.contains(cls)) {
+            el.classList.remove(cls);
+        }
+    }
+
     function resolveHost(img) {
         const explicit = img.closest('.img-skeleton');
         if (explicit) return explicit;
@@ -28,28 +40,28 @@ import './bootstrap';
         const parent = img.parentElement;
         if (!parent || parent === document.body) return null;
 
-        parent.classList.add('img-skeleton');
+        addClass(parent, 'img-skeleton');
         return parent;
     }
 
     function markLoaded(img, host) {
-        img.classList.remove('is-img-loading');
+        removeClass(img, 'is-img-loading');
         if (host && !(img.hasAttribute('data-slide-item') && img.classList.contains('opacity-0'))) {
-            host.classList.add('is-loaded');
+            addClass(host, 'is-loaded');
         }
     }
 
     function trackImage(img) {
         if (shouldSkipImage(img)) {
-            img.classList.remove('is-img-loading');
-            img.closest('.img-skeleton')?.classList.add('is-loaded');
+            removeClass(img, 'is-img-loading');
+            addClass(img.closest('.img-skeleton'), 'is-loaded');
             return;
         }
 
         const host = resolveHost(img);
         if (!host) return;
 
-        const activeSrc = img.currentSrc || img.getAttribute('src') || '';
+        const activeSrc = img.getAttribute('src') || img.currentSrc || '';
         img.dataset.skeletonTrackedSrc = activeSrc;
 
         if (img.complete) {
@@ -59,9 +71,9 @@ import './bootstrap';
 
         // Slide non-aktif di carousel tidak menahan status shimmer pada kartu utama
         const isHiddenCarouselSlide = img.hasAttribute('data-slide-item') && img.classList.contains('opacity-0');
-        img.classList.add('is-img-loading');
+        addClass(img, 'is-img-loading');
         if (!isHiddenCarouselSlide) {
-            host.classList.remove('is-loaded');
+            removeClass(host, 'is-loaded');
         }
 
         if (img.dataset.skeletonBound !== '1') {
@@ -96,8 +108,11 @@ import './bootstrap';
 
         const observer = new MutationObserver((mutations) => {
             for (const m of mutations) {
-                if (m.type === 'attributes' && m.target instanceof HTMLImageElement) {
-                    trackImage(m.target);
+                if (m.type === 'attributes' && m.attributeName === 'src' && m.target instanceof HTMLImageElement) {
+                    const nextSrc = m.target.getAttribute('src') || m.target.currentSrc || '';
+                    if (nextSrc !== (m.target.dataset.skeletonTrackedSrc || '')) {
+                        trackImage(m.target);
+                    }
                 } else if (m.type === 'childList') {
                     m.addedNodes.forEach((node) => {
                         if (node instanceof HTMLImageElement) {
@@ -114,7 +129,7 @@ import './bootstrap';
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ['src', 'class'],
+            attributeFilter: ['src'],
         });
     }
 
