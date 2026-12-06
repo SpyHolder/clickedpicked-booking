@@ -20,7 +20,7 @@
 <div class="relative aspect-[4/3] w-full overflow-hidden bg-[#faf7f1] {{ $frameClass }}"
     @if ($slideCount > 1) data-room-slider data-slide-count="{{ $slideCount }}" @endif>
     <a href="{{ $targetUrl }}"
-        class="m-zoom {{ $hasPhotos ? 'm-zoom--fit' : '' }} relative block h-full w-full">
+        class="img-skeleton m-zoom {{ $hasPhotos ? 'm-zoom--fit' : '' }} relative block h-full w-full">
         @foreach ($slides as $sIdx => $slide)
             <img src="{{ $slide['url'] }}"
                 alt="{{ $slide['alt'] }}"

@@ -55,7 +55,7 @@
                 <div class="space-y-3" id="studio-viewer">
                     <script id="studio-gallery-json" type="application/json">@json($galleryItems)</script>
                     <div id="studio-photo-stage"
-                        class="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[#faf7f1] select-none cursor-pointer">
+                        class="img-skeleton relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[#faf7f1] select-none cursor-pointer">
                         <img id="studio-main-photo"
                             src="{{ $photoUrl }}"
                             alt="{{ $activeCaption }}"
@@ -99,7 +99,7 @@
                                 $thumbUrl = $img->publicUrl();
                             @endphp
                             <button type="button"
-                                class="studio-thumb-btn group relative block w-full p-0 aspect-[4/3] overflow-hidden rounded-xl border bg-[#faf7f1] transition cursor-pointer {{ $idx === 0 ? 'border-[#7b2631] ring-2 ring-[#7b2631]/25' : 'border-[var(--line)] hover:border-[var(--line-strong)]' }}"
+                                class="studio-thumb-btn img-skeleton group relative block w-full p-0 aspect-[4/3] overflow-hidden rounded-xl border bg-[#faf7f1] transition cursor-pointer {{ $idx === 0 ? 'border-[#7b2631] ring-2 ring-[#7b2631]/25' : 'border-[var(--line)] hover:border-[var(--line-strong)]' }}"
                                 data-thumb-index="{{ $idx }}"
                                 data-thumb-url="{{ $thumbUrl }}"
                                 data-thumb-caption="{{ $thumbCaption }}"

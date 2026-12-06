@@ -497,7 +497,7 @@
                                             @endif
                                         </div>
 
-                                        <div class="relative aspect-4/3 w-full overflow-hidden rounded border border-slate-100 bg-slate-100">
+                                        <div class="{{ in_array($pState, ['drive', 'local'], true) ? 'img-skeleton ' : '' }}relative aspect-4/3 w-full overflow-hidden rounded border border-slate-100 bg-slate-100">
                                             @if ($pState === 'drive')
                                                 <img src="https://drive.google.com/thumbnail?id={{ $pFileId }}&sz=w600" alt="{{ $photo->nama_file }}"
                                                     class="h-full w-full object-contain"

@@ -169,7 +169,7 @@
             <div class="grid gap-3 sm:grid-cols-2">
                 @forelse ($room->images as $idx => $img)
                     <div class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-                        <div class="aspect-[4/3] w-full overflow-hidden bg-[#faf7f1] border-b border-slate-100">
+                        <div class="img-skeleton aspect-[4/3] w-full overflow-hidden bg-[#faf7f1] border-b border-slate-100">
                             <img src="{{ $img->publicUrl() }}"
                                 alt="{{ $img->keterangan ?: $room->nama_room }}" class="h-full w-full object-contain">
                         </div>
