@@ -237,6 +237,241 @@
             </div>
         </div>
     </form>
+
+    {{-- Pengaturan Tampilan Hero Beranda (Teks & 4 Slot Foto) --}}
+    @php
+        $heroData = $hero ?? app(\App\Services\HeroSettingService::class)->get();
+    @endphp
+    <form id="hero-beranda" method="POST" action="{{ route('admin.settings.hero.update') }}" enctype="multipart/form-data"
+        class="rounded-lg border border-slate-200 bg-white p-5 space-y-5">
+        @csrf
+        @method('PUT')
+
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-widest text-[#7b2631]">Landing Page · Beranda</p>
+                <h2 class="mt-0.5 text-base font-black text-[#172033]">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1.5 text-[#7b2631]" aria-hidden="true"></i> Tampilan Hero Beranda (Kalimat &amp; Foto)
+                </h2>
+                <p class="mt-0.5 text-xs text-slate-500">Ubah judul, subjudul, tagline, tombol utama, dan 4 foto sorotan di bagian atas Beranda (4 foto ini juga otomatis tampil hitam-putih pada bagian Real Photostrip).</p>
+            </div>
+            <a href="{{ route('home') }}" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#172033] hover:bg-slate-50">
+                <span>Lihat Beranda</span>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+            </a>
+        </div>
+
+        {{-- Pengaturan Teks Hero --}}
+        <div class="grid gap-4 md:grid-cols-2">
+            <div>
+                <label for="hero_title_line_1" class="field-label text-xs">Judul Baris 1 *</label>
+                <input id="hero_title_line_1" type="text" name="hero_title_line_1" maxlength="80" required
+                    value="{{ old('hero_title_line_1', $heroData['title_line_1']) }}"
+                    placeholder="Click the moment,"
+                    class="field-input bg-white text-sm font-bold">
+                @error('hero_title_line_1')
+                    <p class="field-error" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="hero_title_line_2" class="field-label text-xs">Judul Baris 2 (Aksen Maroon) *</label>
+                <input id="hero_title_line_2" type="text" name="hero_title_line_2" maxlength="80" required
+                    value="{{ old('hero_title_line_2', $heroData['title_line_2']) }}"
+                    placeholder="pick the memories."
+                    class="field-input bg-white text-sm font-bold">
+                @error('hero_title_line_2')
+                    <p class="field-error" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="hero_subtitle" class="field-label text-xs">Subjudul Hero *</label>
+                <textarea id="hero_subtitle" name="hero_subtitle" rows="2" maxlength="280" required
+                    placeholder="Self-photo studio yang private, nyaman, dan bebas berekspresi."
+                    class="field-input bg-white text-sm">{{ old('hero_subtitle', $heroData['subtitle']) }}</textarea>
+                @error('hero_subtitle')
+                    <p class="field-error" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="hero_tagline" class="field-label text-xs">Tagline Strip (Opsional)</label>
+                <input id="hero_tagline" type="text" name="hero_tagline" maxlength="120"
+                    value="{{ old('hero_tagline', $heroData['tagline']) }}"
+                    placeholder="SELF PHOTO | PRIVATE SPACE | YOUR MOMENT"
+                    class="field-input bg-white font-mono text-xs uppercase tracking-wider">
+                @error('hero_tagline')
+                    <p class="field-error" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="hero_cta_label" class="field-label text-xs">Teks Tombol Utama (CTA) *</label>
+                <input id="hero_cta_label" type="text" name="hero_cta_label" maxlength="40" required
+                    value="{{ old('hero_cta_label', $heroData['cta_label']) }}"
+                    placeholder="Pesan Sekarang"
+                    class="field-input bg-white text-sm font-semibold">
+                @error('hero_cta_label')
+                    <p class="field-error" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+        </div>
+
+        {{-- Pengaturan 4 Slot Foto Hero --}}
+        <div class="border-t border-slate-100 pt-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs font-black uppercase tracking-wider text-[#172033]">Foto Visual Hero Beranda (Rasio 4:3)</p>
+                <span class="text-[11px] text-slate-500">JPG, PNG, atau WEBP · maks. 5 MB per foto</span>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                @foreach ($heroData['images'] as $slot => $img)
+                    <div class="flex flex-col justify-between rounded-lg border border-slate-200 bg-[#fbf8f2] p-3 space-y-2.5">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-[#172033]">{{ $img['label'] }}</span>
+                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $img['is_custom'] ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200/80 text-slate-600' }}">
+                                    {{ $img['is_custom'] ? 'Kustom' : 'Default' }}
+                                </span>
+                            </div>
+
+                            <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-lg border border-slate-200 bg-[#f4efe5]">
+                                <img id="preview_{{ $img['key'] }}" src="{{ $img['url'] }}" alt="{{ $img['label'] }}"
+                                    class="h-full w-full object-cover">
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <input id="{{ $img['key'] }}" type="file" name="{{ $img['key'] }}" accept="image/jpeg,image/png,image/webp"
+                                data-hero-preview="preview_{{ $img['key'] }}"
+                                class="block w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-[11px] text-slate-600 file:mr-2 file:rounded file:border-0 file:bg-[#172033] file:px-2.5 file:py-1 file:text-[11px] file:font-bold file:text-white hover:file:bg-[#7b2631] cursor-pointer">
+                            @error($img['key'])
+                                <p class="field-error" role="alert">{{ $message }}</p>
+                            @enderror
+
+                            @if ($img['is_custom'])
+                                <label class="flex items-center gap-2 rounded border border-red-200 bg-red-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-red-800 cursor-pointer">
+                                    <input type="checkbox" name="remove_{{ $img['key'] }}" value="1" class="rounded border-red-300 text-red-700 focus:ring-red-600">
+                                    <span>Kembalikan ke default</span>
+                                </label>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+            <button type="submit"
+                class="rounded-md bg-[#7b2631] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#9c2e3c] cursor-pointer">
+                <i class="fa-solid fa-floppy-disk mr-1.5" aria-hidden="true"></i> Simpan Tampilan Hero Beranda
+            </button>
+        </div>
+    </form>
+
+    {{-- Developer Tools & Maintenance Artisan --}}
+    @php
+        $devToolActions = $devActions ?? app(\App\Services\AdminDeveloperToolsService::class)->actions();
+        $diag = $devDiagnostics ?? app(\App\Services\AdminDeveloperToolsService::class)->diagnostics();
+        $lastDevResult = session('dev_tool_result');
+    @endphp
+    <div id="developer-tools" class="rounded-lg border border-slate-200 bg-white p-5 space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-widest text-[#7b2631]">Sistem · Maintenance</p>
+                <h2 class="mt-0.5 text-base font-black text-[#172033]">
+                    <i class="fa-solid fa-terminal mr-1.5 text-[#7b2631]" aria-hidden="true"></i> Developer Tools (Cache, Migrasi &amp; Queue)
+                </h2>
+                <p class="mt-0.5 text-xs text-slate-500">Jalankan perintah perawatan Artisan yang aman langsung dari panel admin tanpa akses SSH.</p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] font-semibold text-slate-700">
+                PHP {{ $diag['php_version'] }} · Laravel {{ $diag['laravel_version'] }}
+            </span>
+        </div>
+
+        {{-- Ringkasan Diagnostik Runtime --}}
+        <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            <div class="rounded-md border border-slate-200 bg-[#fbf8f2] px-3.5 py-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Environment</p>
+                <p class="mt-1 font-mono font-bold text-[#172033]">
+                    {{ strtoupper($diag['app_env']) }}
+                    <span class="ml-1 rounded px-1.5 py-0.5 text-[10px] {{ $diag['app_debug'] ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800' }}">
+                        {{ $diag['app_debug'] ? 'DEBUG ON' : 'PROD' }}
+                    </span>
+                </p>
+            </div>
+
+            <div class="rounded-md border border-slate-200 bg-[#fbf8f2] px-3.5 py-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Status Cache &amp; OPcache</p>
+                <p class="mt-1 font-mono font-bold text-[#172033]">
+                    OPcache: <span class="{{ $diag['opcache_enabled'] ? 'text-emerald-700' : 'text-amber-700' }}">{{ $diag['opcache_enabled'] ? 'Aktif' : 'Mati' }}</span>
+                    · Cfg: {{ $diag['config_cached'] ? 'On' : 'Off' }}
+                </p>
+            </div>
+
+            <div class="rounded-md border border-slate-200 bg-[#fbf8f2] px-3.5 py-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Antrean ({{ $diag['queue_driver'] }})</p>
+                <p class="mt-1 font-mono font-bold text-[#172033]">
+                    {{ $diag['jobs_count'] ?? '—' }} antre ·
+                    <span class="{{ ($diag['failed_jobs_count'] ?? 0) > 0 ? 'text-red-700' : 'text-emerald-700' }}">
+                        {{ $diag['failed_jobs_count'] ?? '—' }} gagal
+                    </span>
+                </p>
+            </div>
+
+            <div class="rounded-md border border-slate-200 bg-[#fbf8f2] px-3.5 py-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Storage Link</p>
+                <p class="mt-1 font-mono font-bold {{ $diag['storage_linked'] ? 'text-emerald-700' : 'text-red-700' }}">
+                    {{ $diag['storage_linked'] ? 'Terhubung (public/storage)' : 'Belum Terhubung' }}
+                </p>
+            </div>
+        </div>
+
+        {{-- Output Terminal Perintah Terakhir --}}
+        @if (is_array($lastDevResult) && !empty($lastDevResult['command']))
+            <div class="rounded-lg border border-slate-800 bg-[#172033] p-4 text-xs">
+                <div class="mb-2 flex items-center justify-between gap-2 border-b border-slate-700/80 pb-2 font-mono">
+                    <span class="font-bold text-slate-200">$ php artisan {{ $lastDevResult['command'] }}</span>
+                    <span class="rounded px-2 py-0.5 text-[10px] font-bold {{ !empty($lastDevResult['success']) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300' }}">
+                        {{ !empty($lastDevResult['success']) ? 'OK' : 'ERROR' }}
+                    </span>
+                </div>
+                <pre class="max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed {{ !empty($lastDevResult['success']) ? 'text-emerald-300' : 'text-red-300' }}">{{ $lastDevResult['output'] ?? '' }}</pre>
+            </div>
+        @endif
+
+        {{-- Daftar Tombol Aksi Artisan --}}
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach ($devToolActions as $actionKey => $act)
+                <form method="POST" action="{{ route('admin.settings.dev-tools.run') }}"
+                    @if (!empty($act['confirm'])) onsubmit="return confirm(@js($act['confirm']));" @endif
+                    class="flex flex-col justify-between rounded-lg border border-slate-200 bg-[#fbf8f2]/70 p-3.5 space-y-3">
+                    @csrf
+                    <input type="hidden" name="action" value="{{ $actionKey }}">
+
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white border border-slate-200 text-xs text-[#7b2631]">
+                                <i class="fa-solid {{ $act['icon'] }}" aria-hidden="true"></i>
+                            </span>
+                            <h3 class="text-xs font-black text-[#172033] leading-snug">{{ $act['label'] }}</h3>
+                        </div>
+                        <code class="mt-2 inline-block rounded bg-white border border-slate-200 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                            artisan {{ $act['command'] }}
+                        </code>
+                        <p class="mt-1.5 text-[11px] leading-relaxed text-slate-500">{{ $act['description'] }}</p>
+                    </div>
+
+                    <button type="submit"
+                        class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#172033] transition hover:border-[#7b2631] hover:bg-[#7b2631] hover:text-white cursor-pointer">
+                        Jalankan
+                    </button>
+                </form>
+            @endforeach
+        </div>
+    </div>
 </div>
 @endsection
 
@@ -270,6 +505,15 @@ document.getElementById('copy-drive-redirect-btn')?.addEventListener('click', fu
         if (!label) return;
         label.textContent = 'Tersalin';
         setTimeout(() => { label.textContent = 'Salin'; }, 1800);
+    });
+});
+document.querySelectorAll('[data-hero-preview]').forEach((input) => {
+    input.addEventListener('change', function () {
+        const file = this.files?.[0];
+        const targetId = this.getAttribute('data-hero-preview');
+        const preview = targetId ? document.getElementById(targetId) : null;
+        if (!file || !preview) return;
+        preview.src = URL.createObjectURL(file);
     });
 });
 </script>

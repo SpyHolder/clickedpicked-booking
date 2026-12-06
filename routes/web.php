@@ -88,9 +88,11 @@ Route::middleware(['auth:admin', 'admin.active'])->prefix('admin')->name('admin.
     Route::get('/studio/{room}/qr', [RoomController::class, 'showQr'])->name('studio.qr');
     Route::get('/studio/{room}/qr/download', [RoomController::class, 'downloadQr'])->name('studio.qr.download');
 
-    // Pengaturan studio (QRIS, template WhatsApp & koneksi Google Drive)
+    // Pengaturan studio (QRIS, template WhatsApp, hero beranda & koneksi Google Drive)
     Route::get('/pengaturan', [AdminSettingController::class, 'edit'])->name('settings.edit');
     Route::put('/pengaturan', [AdminSettingController::class, 'update'])->name('settings.update');
+    Route::put('/pengaturan/hero', [AdminSettingController::class, 'updateHero'])->name('settings.hero.update');
+    Route::post('/pengaturan/dev-tools', [AdminSettingController::class, 'runDevTool'])->name('settings.dev-tools.run');
     Route::get('/pengaturan/google-drive/connect', [AdminSettingController::class, 'connectGoogleDrive'])->name('settings.google-drive.connect');
     Route::get('/pengaturan/google-drive/callback', [AdminSettingController::class, 'googleDriveCallback'])->name('settings.google-drive.callback');
     Route::patch('/pengaturan/google-drive/edited-folder', [AdminSettingController::class, 'updateEditedFolder'])->name('settings.google-drive.edited-folder');

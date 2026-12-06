@@ -4,19 +4,19 @@
 @php
     $rooms = collect();
     try {
-        if (\Illuminate\Support\Facades\Schema::hasTable('rooms')) {
-            $rooms = \App\Models\Room::where('status', 'aktif')
-                ->with(['images', 'branch'])
-                ->orderBy('cabang')
-                ->orderBy('nama_room')
-                ->get();
-        }
+        $rooms = \App\Models\Room::where('status', 'aktif')
+            ->with(['images', 'branch'])
+            ->orderBy('cabang')
+            ->orderBy('nama_room')
+            ->get();
     } catch (\Throwable $e) {
         $rooms = collect();
     }
 
     $branches = \App\Models\Branch::activeDisplayList();
     $primaryBranch = $branches->first();
+    $hero = app(\App\Services\HeroSettingService::class)->get();
+    $heroImages = $hero['images'];
 
     $standInPhotos = [
         ['src' => 'assets/img/photo-f39702528-1280.jpg', 'alt' => 'Ruang studio foto mandiri dengan lampu softbox'],
@@ -29,146 +29,147 @@
 @endphp
 
 {{-- =========================================================================
-     HERO: THE PHOTOBOOTH DISPENSER & PLAYFUL EDITORIAL MOMENT
-     Animasi lembut: foto keluar seperti dari mesin photobooth, strip berputar halus saat hover
+     HERO: EDITORIAL STUDIO SHOWCASE (DINAMIS DARI PENGATURAN ADMIN)
      ========================================================================= --}}
-<section class="hero pt-6 pb-14 sm:pt-10 sm:pb-20 border-b border-[var(--line)]" data-enter aria-labelledby="hero-title">
+<section class="hero pt-6 pb-14 sm:pt-12 sm:pb-20 border-b border-[var(--line)]" data-enter aria-labelledby="hero-title">
     <div class="t-wrap">
         <div class="grid gap-10 lg:grid-cols-12 items-center">
 
-            {{-- LEFT (Cols 1-7): Brand Voice, Heading, CTAs & Micro-facts --}}
-            <div class="lg:col-span-7">
-                {{-- Location Pill Badge --}}
-                <div class="enter-item enter-item-1 group inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#181715] shadow-2xs">
-                    <span class="floating-star text-[#d94b38] text-sm leading-none" aria-hidden="true">✦</span>
-                    <span>Self-Photo Studio &amp; Photobooth · Tanjungpinang</span>
+            {{-- LEFT (Cols 1-6): Brand Voice, Editable Copy, Tagline & CTAs --}}
+            <div class="lg:col-span-6">
+                <div class="enter-item enter-item-1 inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#181715] shadow-2xs">
+                    <span class="floating-star text-[#7b2631] text-sm leading-none" aria-hidden="true">✦</span>
+                    <span>Clicked Picked Studios · Tanjungpinang</span>
                 </div>
 
-                <h1 id="hero-title" class="enter-item enter-item-1 t-h1 mt-4">
-                    Bebas berekspresi.<br>
-                    <span class="text-[#d94b38]">No awkward poses,</span> just good vibes.
+                <h1 id="hero-title" class="enter-item enter-item-1 t-h1 mt-4 leading-[1.08]">
+                    <span class="text-[#2b2723]">{{ $hero['title_line_1'] }}</span><br>
+                    <span class="text-[#7b2631]">{{ $hero['title_line_2'] }}</span>
                 </h1>
 
-                <p class="enter-item enter-item-2 t-body mt-4 max-w-xl text-[#6b6255]">
-                    Ruang foto privat tanpa operator. Pegang wireless clicker sendiri, pose sesukamu, dan bawa pulang cetak photostrip serta file resolusi tinggi via Google Drive.
+                <p class="enter-item enter-item-2 t-body mt-4 max-w-lg text-[#5c5549]">
+                    {{ $hero['subtitle'] }}
                 </p>
+
+                @if ($hero['tagline'] !== '')
+                    <p class="enter-item enter-item-2 mt-4 font-mono text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#7b2631]">
+                        {{ $hero['tagline'] }}
+                    </p>
+                @endif
 
                 {{-- CTAs --}}
                 <div class="enter-item enter-item-2 mt-7 flex flex-wrap items-center gap-3.5">
                     <a href="{{ route('booking.wizard') }}" class="t-btn t-btn-primary">
-                        <span>Pesan Studio Batu 5</span>
+                        <span>{{ $hero['cta_label'] }}</span>
                         <i class="fa-solid fa-arrow-right text-xs m-arrow" aria-hidden="true"></i>
                     </a>
                     <a href="#pilihan-cabang" class="t-btn t-btn-secondary">
-                        <span>Lihat 2 Lokasi Cabang</span>
-                        <i class="fa-solid fa-location-dot text-xs text-[#d94b38]" aria-hidden="true"></i>
+                        <span>Lihat Lokasi Cabang</span>
+                        <i class="fa-solid fa-location-dot text-xs text-[#7b2631]" aria-hidden="true"></i>
                     </a>
                 </div>
 
                 {{-- Micro-facts / Trust Pills --}}
                 <div class="enter-item enter-item-3 mt-8 flex flex-wrap items-center gap-2.5 pt-4 border-t border-[var(--line)] text-xs text-[#6b6255]">
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-[#f3ede1] px-3 py-1 font-medium text-[#181715]">
-                        <i class="fa-solid fa-cloud-arrow-down text-[11px] text-[#d94b38]" aria-hidden="true"></i>
+                        <i class="fa-solid fa-cloud-arrow-down text-[11px] text-[#7b2631]" aria-hidden="true"></i>
                         ~80 File di Google Drive
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-[#f3ede1] px-3 py-1 font-medium text-[#181715]">
-                        <i class="fa-solid fa-lock text-[11px] text-[#d94b38]" aria-hidden="true"></i>
+                        <i class="fa-solid fa-lock text-[11px] text-[#7b2631]" aria-hidden="true"></i>
                         100% Private Studio
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-[#f3ede1] px-3 py-1 font-medium text-[#181715]">
-                        <i class="fa-solid fa-print text-[11px] text-[#d94b38]" aria-hidden="true"></i>
+                        <i class="fa-solid fa-print text-[11px] text-[#7b2631]" aria-hidden="true"></i>
                         Cetak Photostrip Instan
                     </span>
                 </div>
             </div>
 
-            {{-- RIGHT (Cols 8-12): DUO PHOTOSTRIP STACK (AUTHENTIC STUDIO TABLETOP SPREAD) --}}
-            <div class="enter-visual lg:col-span-5 flex flex-col items-center">
-                <div class="relative w-full max-w-[360px] sm:max-w-[410px]">
-                    {{-- Non-overlapping Accent Tag --}}
-                    <div class="mb-2 flex justify-center sm:justify-end">
-                        <div class="inline-flex items-center gap-1.5 rounded-full bg-[#f4ede3] border border-[#d8cfc0] px-3 py-1 text-[11px] font-bold text-[#7b2631] shadow-2xs">
-                            <i class="fa-solid fa-camera text-[10px]" aria-hidden="true"></i>
-                            <span>Double Print · 2 Lembar Strip</span>
-                        </div>
+            {{-- RIGHT (Cols 7-12): SIGNATURE TWO-TONE EDITORIAL DUO PHOTOSTRIP --}}
+            <div class="enter-visual lg:col-span-6">
+                <div class="photostrip-stage mx-auto max-w-[460px]">
+                    <div class="mb-1 flex items-center justify-between gap-2 px-1">
+                        <span class="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6b6255]">
+                            <i class="fa-solid fa-film text-[#7b2631]" aria-hidden="true"></i>
+                            <span>2×6 Studio Print</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 rounded-full border border-[#7b2631]/20 bg-white/90 px-2.5 py-1 text-[10px] font-bold text-[#7b2631] shadow-2xs">
+                            <i class="fa-solid fa-camera text-[9px]" aria-hidden="true"></i>
+                            <span>Double Strip</span>
+                        </span>
                     </div>
 
-                    {{-- Photostrip Stack Container --}}
-                    <div class="photostrip-stack" aria-label="Contoh hasil cetak photostrip studio">
-
-                        {{-- BACK PHOTOSTRIP (Strip 2 - Peeking at +5deg) --}}
-                        <div class="strip-back w-[156px] sm:w-[180px] bg-[#faf6ee] text-[#2b2723] p-2.5 sm:p-3 rounded-sm shadow-md border border-[#e4dcce]"
-                             tabindex="0"
-                             role="region"
-                             aria-label="Photostrip Arsip Studio">
-                            {{-- Washi Tape --}}
+                    <div class="photostrip-stack" aria-label="Contoh hasil cetak photostrip Clicked Picked Studios">
+                        {{-- BACK PHOTOSTRIP (Signature Burgundy Collector Frame) --}}
+                        <div class="strip-back w-[160px] sm:w-[186px] rounded-[6px] bg-[#7b2631] p-2.5 sm:p-3 text-[#fbf8f2] border border-[#5f1b24]"
+                            tabindex="0"
+                            role="region"
+                            aria-label="Photostrip Edisi Maroon">
                             <div class="washi-tape" style="top: -9px; width: 54px; height: 16px;"></div>
 
-                            {{-- Strip Header --}}
-                            <div class="pb-1.5 mb-1.5 border-b border-dashed border-[#d8cfc0] flex items-center justify-between text-[8px] font-mono text-[#6b635b]">
+                            <div class="mb-2 flex items-center justify-between border-b border-dashed border-white/25 pb-1.5 font-mono text-[8px] tracking-wider text-[#f4e7d3]/90">
                                 <span>SERIES #02</span>
-                                <span>WALK-IN BOOTH</span>
+                                <span>COLLECTOR</span>
                             </div>
 
-                            {{-- 3 Photo Cuts --}}
                             <div class="space-y-1.5">
-                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
-                                    <img src="{{ asset('assets/img/photostrip-4.jpg') }}" alt="Photobooth pose 1" class="h-full w-full object-cover grayscale contrast-110">
-                                </div>
-                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
-                                    <img src="{{ asset('assets/img/photostrip-2.jpg') }}" alt="Photobooth pose 2" class="h-full w-full object-cover grayscale contrast-110">
-                                </div>
-                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-200">
-                                    <img src="{{ asset('assets/img/photostrip-3.jpg') }}" alt="Photobooth pose 3" class="h-full w-full object-cover grayscale contrast-110">
-                                </div>
+                                @foreach ([4, 2, 1] as $backSlot)
+                                    <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[3px] bg-[#5f1b24] ring-1 ring-white/20">
+                                        <img src="{{ $heroImages[$backSlot]['url'] }}"
+                                            alt="{{ $heroImages[$backSlot]['alt'] }}"
+                                            width="480" height="360"
+                                            loading="lazy" decoding="async"
+                                            class="h-full w-full object-cover">
+                                    </div>
+                                @endforeach
                             </div>
 
-                            {{-- Strip Footer --}}
-                            <div class="pt-2 mt-2 border-t border-dashed border-[#d8cfc0] text-center">
-                                <p class="font-mono text-[8px] font-bold tracking-wider uppercase text-[#7b2631]">
-                                    JL. MERDEKA · KOTA LAMA
+                            <div class="mt-2.5 border-t border-dashed border-white/25 pt-2 text-center">
+                                <p class="font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-[#fbf8f2]">
+                                    PICKED MEMORIES
+                                </p>
+                                <p class="mt-0.5 font-mono text-[7px] uppercase tracking-widest text-[#f4e7d3]/75">
+                                    TANJUNGPINANG · {{ date('Y') }}
                                 </p>
                             </div>
                         </div>
 
-                        {{-- FRONT PHOTOSTRIP (Strip 1 - Primary at -4deg) --}}
-                        <div class="strip-front w-[166px] sm:w-[190px] bg-white text-[#2b2723] p-2.5 sm:p-3 rounded-sm shadow-xl border border-slate-200"
-                             tabindex="0"
-                             role="region"
-                             aria-label="Photostrip Utama Studio">
-                            {{-- Washi Tape --}}
+                        {{-- FRONT PHOTOSTRIP (Classic Warm Ivory Glossy Frame) --}}
+                        <div class="strip-front w-[170px] sm:w-[198px] rounded-[6px] bg-white p-2.5 sm:p-3 text-[#2b2723] border border-[#e6dfd2]"
+                            tabindex="0"
+                            role="region"
+                            aria-label="Photostrip Utama Studio">
                             <div class="washi-tape" style="top: -9px;"></div>
 
-                            {{-- Strip Header --}}
-                            <div class="pb-1.5 mb-1.5 border-b border-dashed border-slate-200 flex items-center justify-between text-[8px] font-mono text-slate-500">
+                            <div class="mb-2 flex items-center justify-between border-b border-dashed border-[#ded6c7] pb-1.5 font-mono text-[8px] tracking-wider text-[#6b6255]">
                                 <span>SERIES #01</span>
-                                <span class="text-[#7b2631] font-bold">PRIVATE STUDIO</span>
+                                <span class="font-bold text-[#7b2631]">PRIVATE STUDIO</span>
                             </div>
 
-                            {{-- 3 Photo Cuts --}}
                             <div class="space-y-1.5">
-                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
-                                    <img src="{{ asset('assets/img/photostrip-1.jpg') }}" alt="Photobooth snapshot 1" class="h-full w-full object-cover grayscale contrast-110">
-                                </div>
-                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
-                                    <img src="{{ asset('assets/img/photostrip-2.jpg') }}" alt="Photobooth snapshot 2" class="h-full w-full object-cover grayscale contrast-110">
-                                </div>
-                                <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[2px] bg-slate-100">
-                                    <img src="{{ asset('assets/img/photostrip-3.jpg') }}" alt="Photobooth snapshot 3" class="h-full w-full object-cover grayscale contrast-110">
-                                </div>
+                                @foreach ([1, 2, 3] as $frontSlot)
+                                    <div class="img-skeleton aspect-[4/3] w-full overflow-hidden rounded-[3px] bg-[#f4efe5] ring-1 ring-black/6">
+                                        <img src="{{ $heroImages[$frontSlot]['url'] }}"
+                                            alt="{{ $heroImages[$frontSlot]['alt'] }}"
+                                            width="480" height="360"
+                                            @if ($frontSlot === 1) fetchpriority="high" @else loading="lazy" @endif
+                                            decoding="async"
+                                            class="h-full w-full object-cover">
+                                    </div>
+                                @endforeach
                             </div>
 
-                            {{-- Strip Footer with Authentic Clicked Picked Logo --}}
-                            <div class="pt-2 mt-2 border-t border-dashed border-slate-300 text-center">
+                            <div class="mt-2.5 border-t border-dashed border-[#ded6c7] pt-2 text-center">
                                 <img src="{{ asset('assets/img/clicked-picked-logo.png') }}"
-                                     alt="Clicked Picked Studios"
-                                     class="h-4 sm:h-5 mx-auto object-contain">
-                                <p class="font-mono text-[7.5px] sm:text-[8px] tracking-wider uppercase text-slate-400 mt-0.5">
-                                    BATU 5 ATAS · TANJUNGPINANG
+                                    alt="Clicked Picked Studios"
+                                    data-no-skeleton
+                                    class="mx-auto h-4 sm:h-[18px] w-auto object-contain">
+                                <p class="mt-0.5 font-mono text-[7.5px] uppercase tracking-[0.14em] text-[#7b2631]/80">
+                                    CLICKED · PICKED · STUDIOS
                                 </p>
                             </div>
                         </div>
-
                     </div>
                 </div>
             </div>
@@ -479,10 +480,10 @@
                             <div class="washi-tape"></div>
                             <div class="space-y-1.5 pt-1">
                                 <div class="img-skeleton aspect-square w-full bg-slate-100 overflow-hidden">
-                                    <img src="{{ asset('assets/img/photostrip-1.jpg') }}" alt="Shot 1" class="h-full w-full object-cover grayscale">
+                                    <img src="{{ $heroImages[1]['url'] }}" alt="Photostrip Shot 1" loading="lazy" decoding="async" class="h-full w-full object-cover grayscale">
                                 </div>
                                 <div class="img-skeleton aspect-square w-full bg-slate-100 overflow-hidden">
-                                    <img src="{{ asset('assets/img/photostrip-2.jpg') }}" alt="Shot 2" class="h-full w-full object-cover grayscale">
+                                    <img src="{{ $heroImages[2]['url'] }}" alt="Photostrip Shot 2" loading="lazy" decoding="async" class="h-full w-full object-cover grayscale">
                                 </div>
                             </div>
                             <p class="font-mono text-[8px] text-center text-slate-400 mt-2">CLICKED · PICKED</p>
@@ -493,10 +494,10 @@
                             <div class="washi-tape"></div>
                             <div class="space-y-1.5 pt-1">
                                 <div class="img-skeleton aspect-square w-full bg-slate-100 overflow-hidden">
-                                    <img src="{{ asset('assets/img/photostrip-3.jpg') }}" alt="Shot 3" class="h-full w-full object-cover grayscale">
+                                    <img src="{{ $heroImages[3]['url'] }}" alt="Photostrip Shot 3" loading="lazy" decoding="async" class="h-full w-full object-cover grayscale">
                                 </div>
                                 <div class="img-skeleton aspect-square w-full bg-slate-100 overflow-hidden">
-                                    <img src="{{ asset('assets/img/photostrip-4.jpg') }}" alt="Shot 4" class="h-full w-full object-cover grayscale">
+                                    <img src="{{ $heroImages[4]['url'] }}" alt="Photostrip Shot 4" loading="lazy" decoding="async" class="h-full w-full object-cover grayscale">
                                 </div>
                             </div>
                             <p class="font-mono text-[8px] text-center text-slate-400 mt-2">BATU 5 &amp; MERDEKA</p>

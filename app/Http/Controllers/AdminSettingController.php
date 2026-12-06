@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SettingRequest;
 use App\Models\Setting;
+use App\Services\AdminDeveloperToolsService;
 use App\Services\GoogleDriveStorage;
+use App\Services\HeroSettingService;
 use App\Services\WhatsappNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -16,6 +19,8 @@ class AdminSettingController extends Controller
 {
     public function __construct(
         private readonly GoogleDriveStorage $driveStorage,
+        private readonly HeroSettingService $heroSettings,
+        private readonly AdminDeveloperToolsService $devTools,
     ) {}
 
     /**
@@ -35,11 +40,78 @@ class AdminSettingController extends Controller
         return view('admin.settings.edit', [
             'qrisImage' => (string) Setting::getValue('qris_image', ''),
             'templates' => $templates,
+            'hero' => $this->heroSettings->get(),
+            'devActions' => $this->devTools->actions(),
+            'devDiagnostics' => $this->devTools->diagnostics(),
             'driveStatus' => $this->driveStorage->getConnectionStatus(),
             'driveFolderId' => $this->driveStorage->getEditedFolderId(),
             'driveRawFolderId' => $this->driveStorage->getRawFolderId(),
             'driveRedirectUri' => route('admin.settings.google-drive.callback'),
         ]);
+    }
+
+    /**
+     * Jalankan perintah Developer Tools (allowlisted Artisan maintenance commands).
+     */
+    public function runDevTool(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => 'required|string|max:50',
+        ]);
+
+        $result = $this->devTools->run(
+            $validated['action'],
+            Auth::guard('admin')->id()
+        );
+
+        return redirect()
+            ->to(route('admin.settings.edit') . '#developer-tools')
+            ->with($result['success'] ? 'success' : 'error', $result['message'])
+            ->with('dev_tool_result', $result);
+    }
+
+    /**
+     * Simpan perubahan teks dan foto Hero Beranda.
+     */
+    public function updateHero(Request $request): RedirectResponse
+    {
+        $rules = [
+            'hero_title_line_1' => 'required|string|max:80',
+            'hero_title_line_2' => 'required|string|max:80',
+            'hero_subtitle' => 'required|string|max:280',
+            'hero_tagline' => 'nullable|string|max:120',
+            'hero_cta_label' => 'required|string|max:40',
+        ];
+
+        $messages = [
+            'hero_title_line_1.required' => 'Judul Hero baris pertama wajib diisi.',
+            'hero_title_line_2.required' => 'Judul Hero baris kedua wajib diisi.',
+            'hero_subtitle.required' => 'Subjudul Hero wajib diisi.',
+            'hero_cta_label.required' => 'Teks tombol utama wajib diisi.',
+        ];
+
+        foreach (HeroSettingService::IMAGE_SLOTS as $slot => $meta) {
+            $rules[$meta['key']] = 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120';
+            $rules['remove_' . $meta['key']] = 'nullable|boolean';
+            $messages[$meta['key'] . '.image'] = "{$meta['label']} harus berupa file gambar.";
+            $messages[$meta['key'] . '.mimes'] = "{$meta['label']} harus berformat JPG, PNG, atau WEBP.";
+            $messages[$meta['key'] . '.max'] = "Ukuran {$meta['label']} maksimal 5 MB.";
+        }
+
+        $validated = $request->validate($rules, $messages);
+
+        $files = [];
+        $removeFlags = [];
+        foreach (HeroSettingService::IMAGE_SLOTS as $slot => $meta) {
+            $files[$slot] = $request->file($meta['key']);
+            $removeFlags[$slot] = $request->boolean('remove_' . $meta['key']);
+        }
+
+        $this->heroSettings->save($validated, $files, $removeFlags);
+
+        return redirect()
+            ->route('admin.settings.edit')
+            ->with('success', 'Tampilan teks & foto Hero Beranda berhasil diperbarui.');
     }
 
     /**
